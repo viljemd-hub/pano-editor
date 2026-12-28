@@ -4,9 +4,11 @@
   // ---------- State ----------
   // A "set" is one physical spot: a ring of angular slots, each holding at
   // most one photo (the direction you'd see looking that way). Clicking the
-  // stage photo resolves direction by the angle from center and moves to
-  // that slot. "Next" hotspots are the only manually-targeted links, placed
-  // at an exact pixel and pointing at a different set entirely.
+  // stage photo steps left or right from the current slot — which half you
+  // click picks the direction, how far from the centerline picks the step
+  // size (1 to 3 slots). "Next" hotspots are manually-targeted links, placed
+  // at an exact pixel and pointing at a different set entirely; clicking
+  // near one jumps straight to its target set instead of stepping.
 
   const state = {
     sets: [],
@@ -398,21 +400,10 @@
     setStatus(`Trak strnjen na ${k} smeri (od prej ${oldCount}).`);
   }
 
-  function nearestSlotIndexByAngle(set, angle) {
-    const step = 360 / set.slotCount;
-    let best = 0, bestDiff = Infinity;
-    for (let i = 0; i < set.slotCount; i++) {
-      let diff = Math.abs(i * step - angle);
-      diff = Math.min(diff, 360 - diff);
-      if (diff < bestDiff) { bestDiff = diff; best = i; }
-    }
-    return best;
-  }
-
   // ---------- Stage geometry ----------
   // The displayed photo is letterboxed (object-fit: contain) inside #stage;
   // this maps between screen pixels and the photo's own 0..1 content rect,
-  // which is what angle math and stored hotspots must use.
+  // which is what the click-to-step math and stored hotspots must use.
 
   function getPhotoRect() {
     const cr = stageEl.getBoundingClientRect();
@@ -711,21 +702,27 @@
     renderStage();
   }
 
-  // Click position resolves only the direction (angle from center) — the
-  // nearest slot to that bearing. Distance from center is intentionally
-  // ignored (there is no depth dimension), except for a small deadzone right
-  // at the crosshair, where the angle would be too noisy to mean anything.
-  function navigateByClick(relX, relY) {
+  // Click position steps RELATIVE to the current slot, left or right: which
+  // half of the photo you click picks the direction, and how far from the
+  // vertical centerline you click (in thirds) picks the step size — 1 slot
+  // near the middle, up to 3 slots near the edge. A small deadzone right at
+  // the crosshair ignores clicks too close to the center to mean "left" or
+  // "right" at all. Vertical position plays no part in this.
+  const CLICK_STEP_MAX = 3;
+
+  function navigateByClick(relX) {
     const set = getCurrentSet();
     if (!set) return;
 
-    const dx = relX - 0.5, dy = relY - 0.5;
-    if (Math.hypot(dx, dy) < CENTER_DEADZONE) return;
+    const dx = relX - 0.5;
+    if (Math.abs(dx) < CENTER_DEADZONE) return;
 
-    let angle = (Math.atan2(dx, -dy) * 180) / Math.PI;
-    if (angle < 0) angle += 360;
+    const maxDx = 0.5;
+    const bandWidth = (maxDx - CENTER_DEADZONE) / CLICK_STEP_MAX;
+    const step = Math.min(CLICK_STEP_MAX, 1 + Math.floor((Math.abs(dx) - CENTER_DEADZONE) / bandWidth));
+    const dir = dx > 0 ? 1 : -1;
 
-    state.currentSlotIndex = nearestSlotIndexByAngle(set, angle);
+    state.currentSlotIndex = (state.currentSlotIndex + dir * step + set.slotCount) % set.slotCount;
     renderSidePanel();
     renderStage();
   }
@@ -884,9 +881,19 @@
       renderSidePanel();
       renderStage();
       setStatus("Dodan \"Naprej\" marker \u2014 izberi cilj v stranski plo\u0161\u010di.");
-    } else {
-      navigateByClick(relX, relY);
+      return;
     }
+
+    const HOTSPOT_HIT_RADIUS = 0.05;
+    const hit = img.nextHotspots.find(h => Math.hypot(h.x - relX, h.y - relY) <= HOTSPOT_HIT_RADIUS);
+    const targetSet = hit && state.sets.find(s => s.id === hit.targetSetId);
+    if (targetSet) {
+      selectSet(targetSet.id);
+      setStatus(`Prehod \u2192 "${targetSet.name}".`);
+      return;
+    }
+
+    navigateByClick(relX);
   });
 
   window.addEventListener("resize", renderStage);
