@@ -913,8 +913,11 @@
       return;
     }
 
-    const HOTSPOT_HIT_RADIUS = 0.05;
-    const hit = img.nextHotspots.find(h => Math.hypot(h.x - relX, h.y - relY) <= HOTSPOT_HIT_RADIUS);
+    const HOTSPOT_HIT_RADIUS_PX = 13; // fixed screen radius, not normalized - matches viewer.js
+    const hit = img.nextHotspots.find(h => {
+      const hx = rect.left + h.x * rect.width, hy = rect.top + h.y * rect.height;
+      return Math.hypot(hx - e.clientX, hy - e.clientY) <= HOTSPOT_HIT_RADIUS_PX;
+    });
     const targetSet = hit && state.sets.find(s => s.id === hit.targetSetId);
     if (targetSet) {
       selectSet(targetSet.id);

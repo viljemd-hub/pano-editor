@@ -10,24 +10,24 @@
 <div id="app">
 
   <header id="topbar">
-    <div class="brand">Pano Viewer</div>
-    <label class="fileBtn">Naloži projekt (JSON)
+    <div class="brand">Panorama</div>
+    <label class="fileBtn">Uvozi JSON (test)
       <input type="file" id="importInput" accept="application/json" hidden>
     </label>
   </header>
 
   <main id="gallery" class="view active">
     <div id="galleryGrid"></div>
-    <div id="galleryEmpty" class="hint">Naloži pano-project.json (iz editorja), da vidiš sobe.</div>
+    <div id="galleryEmpty" class="hint">Ni podatkov o projektu. Dodaj <code>?dir=pot/do/mape</code> v naslov, ali uvozi JSON iz editorja.</div>
   </main>
 
   <main id="viewer" class="view">
-    <button id="btnClose" class="overlayBtn close">&times;</button>
+    <button id="btnClose" class="overlayBtn close" title="Nazaj na izbor sob">&times;</button>
     <div id="stage">
-      <img id="stageImg" alt="">
-      <button id="btnPrev" class="overlayBtn rotate left">&#8249;</button>
-      <button id="btnNext" class="overlayBtn rotate right">&#8250;</button>
-      <button id="btnForward" class="overlayBtn forward hidden">&#8593; Naprej</button>
+      <img id="stageImg" alt="" class="hidden">
+      <div id="hotspotLayer"></div>
+      <button id="btnPrev" class="overlayBtn rotate left" title="Smer nazaj">&#8249;</button>
+      <button id="btnNext" class="overlayBtn rotate right" title="Smer naprej">&#8250;</button>
     </div>
     <div id="caption"></div>
   </main>

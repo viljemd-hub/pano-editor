@@ -1,86 +1,163 @@
 (() => {
   "use strict";
 
-  let project = null; // { markers: [...] }
-  let currentMarkerId = null;
+  // Mirrors app.js's click model exactly: which half of the photo you click
+  // picks left/right, how far from the centerline picks step size (1-3
+  // slots). A "Naprej" hotspot near the click point pre-empts stepping and
+  // jumps straight to its target set's entry direction instead.
+  const CENTER_DEADZONE = 0.04;
+  const CLICK_STEP_MAX = 3;
+  const HOTSPOT_HIT_RADIUS_PX = 13; // fixed screen radius, not normalized - stays an easy target regardless of photo/display size
+
+  let project = null; // { sets: [{id, name, slotCount, slots: [{angle, image:{src,nextHotspots}|null}]}] }
+  let currentSetId = null;
   let currentSlotIndex = 0;
 
   const galleryView = document.getElementById("gallery");
   const viewerView = document.getElementById("viewer");
   const galleryGrid = document.getElementById("galleryGrid");
   const galleryEmpty = document.getElementById("galleryEmpty");
+  const stageEl = document.getElementById("stage");
   const stageImg = document.getElementById("stageImg");
+  const hotspotLayer = document.getElementById("hotspotLayer");
   const caption = document.getElementById("caption");
-  const btnForward = document.getElementById("btnForward");
+  const importInput = document.getElementById("importInput");
 
-  document.getElementById("importInput").addEventListener("change", onImport);
+  importInput.addEventListener("change", onImport);
   document.getElementById("btnClose").addEventListener("click", showGallery);
-  document.getElementById("btnPrev").addEventListener("click", () => rotate(-1));
-  document.getElementById("btnNext").addEventListener("click", () => rotate(1));
-  btnForward.addEventListener("click", goForward);
+  document.getElementById("btnPrev").addEventListener("click", () => step(-1));
+  document.getElementById("btnNext").addEventListener("click", () => step(1));
+  stageEl.addEventListener("click", onStageClick);
+  document.addEventListener("keydown", (e) => {
+    if (!viewerView.classList.contains("active")) return;
+    if (e.key === "ArrowLeft") step(-1);
+    else if (e.key === "ArrowRight") step(1);
+    else if (e.key === "Escape") showGallery();
+  });
 
-  function onImport(e) {
+  // ---------- Loading ----------
+  // Two sources, normalized to the same in-memory shape. Production serves
+  // the editor's folder-mode output (project.json + set-<id>/meta.json +
+  // real image files) over plain HTTP - no File System Access API, that is
+  // editor-only. The JSON importer is just a quick way to test without a
+  // real deployed folder.
+
+  async function onImport(e) {
     const file = e.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      project = JSON.parse(reader.result);
-      renderGallery();
-    };
-    reader.readAsText(file);
+    const text = await file.text();
+    try {
+      loadFromExportedJson(JSON.parse(text));
+    } catch (err) {
+      galleryEmpty.textContent = "Napaka pri branju JSON: " + err.message;
+      galleryEmpty.classList.remove("hidden");
+    }
     e.target.value = "";
   }
 
-  function frontSlotIndex(marker) {
-    if (marker.slots[0] && marker.slots[0].image) return 0;
-    const i = marker.slots.findIndex(s => s.image);
+  function loadFromExportedJson(data) {
+    project = {
+      sets: data.sets.map((s) => ({
+        id: s.id,
+        name: s.name,
+        slotCount: s.slotCount,
+        slots: s.slots.map(normalizeInlineSlot),
+      })),
+    };
+    renderGallery();
+  }
+
+  function normalizeInlineSlot(raw) {
+    let image = null;
+    if (raw.image) {
+      image = { src: raw.image.src, nextHotspots: raw.image.nextHotspots || [] };
+    } else if (Array.isArray(raw.images)) {
+      const real = raw.images.find((im) => im && im.src);
+      if (real) image = { src: real.src, nextHotspots: real.nextHotspots || [] };
+    }
+    return { angle: raw.angle, image };
+  }
+
+  async function loadFromFolder(dir) {
+    const base = dir.endsWith("/") ? dir : dir + "/";
+    const res = await fetch(base + "project.json");
+    if (!res.ok) throw new Error(`project.json ni dosegljiv (${res.status})`);
+    const proj = await res.json();
+    const sets = [];
+    for (const s of proj.sets) {
+      const setBase = `${base}${s.dir}/`;
+      const metaRes = await fetch(setBase + "meta.json");
+      if (!metaRes.ok) continue;
+      const meta = await metaRes.json();
+      sets.push({
+        id: s.id,
+        name: meta.name || s.name,
+        slotCount: meta.slotCount,
+        slots: meta.slots.map((sl) => normalizeFolderSlot(sl, setBase)),
+      });
+    }
+    project = { sets };
+    renderGallery();
+  }
+
+  function normalizeFolderSlot(raw, setBase) {
+    const imgMeta = raw.image || (Array.isArray(raw.images) ? raw.images.find((im) => im && im.file) : null);
+    const image = imgMeta && imgMeta.file
+      ? { src: setBase + imgMeta.file, nextHotspots: imgMeta.nextHotspots || [] }
+      : null;
+    return { angle: raw.angle, image };
+  }
+
+  // ---------- Gallery (room picker) ----------
+
+  function hasRealImage(slot) {
+    return !!(slot.image && slot.image.src);
+  }
+
+  function entrySlotIndex(set) {
+    if (hasRealImage(set.slots[0])) return 0;
+    const i = set.slots.findIndex(hasRealImage);
     return i >= 0 ? i : 0;
   }
 
   function renderGallery() {
     galleryGrid.innerHTML = "";
-    galleryEmpty.classList.toggle("hidden", project.markers.length > 0);
+    const sets = project.sets.filter((s) => s.slots.some(hasRealImage));
+    galleryEmpty.classList.toggle("hidden", sets.length > 0);
 
-    for (const m of project.markers) {
-      const idx = frontSlotIndex(m);
-      const slot = m.slots[idx];
+    for (const set of sets) {
+      const idx = entrySlotIndex(set);
+      const slot = set.slots[idx];
 
       const item = document.createElement("div");
       item.className = "galleryItem";
 
       const img = document.createElement("img");
       img.loading = "lazy";
-      img.src = slot.image || "";
+      img.src = slot.image.src;
       item.appendChild(img);
 
       const label = document.createElement("div");
       label.className = "label";
-      label.textContent = m.name;
+      label.textContent = set.name;
       item.appendChild(label);
 
-      item.addEventListener("click", () => openViewer(m.id, idx));
+      item.addEventListener("click", () => openSet(set.id));
       galleryGrid.appendChild(item);
     }
   }
 
-  function getMarker(id) {
-    return project.markers.find(m => m.id === id);
+  // ---------- Viewer ----------
+
+  function getSet(id) {
+    return project.sets.find((s) => s.id === id);
   }
 
-  function nearestSlotIndex(marker, angle) {
-    const step = 360 / marker.slotCount;
-    let best = 0, bestDiff = Infinity;
-    for (let i = 0; i < marker.slotCount; i++) {
-      let diff = Math.abs(i * step - angle);
-      diff = Math.min(diff, 360 - diff);
-      if (diff < bestDiff) { bestDiff = diff; best = i; }
-    }
-    return best;
-  }
-
-  function openViewer(markerId, slotIndex) {
-    currentMarkerId = markerId;
-    currentSlotIndex = slotIndex;
+  function openSet(setId) {
+    const set = getSet(setId);
+    if (!set) return;
+    currentSetId = setId;
+    currentSlotIndex = entrySlotIndex(set);
     galleryView.classList.remove("active");
     viewerView.classList.add("active");
     renderStage();
@@ -91,50 +168,106 @@
     galleryView.classList.add("active");
   }
 
+  // Same letterbox math as the editor: the photo is object-fit: contain
+  // inside #stage, and both the stored hotspot coordinates and the click
+  // math are normalized to the photo's own content rect, not the stage's.
+  function getPhotoRect() {
+    const cr = stageEl.getBoundingClientRect();
+    const nw = stageImg.naturalWidth || 1, nh = stageImg.naturalHeight || 1;
+    const cRatio = cr.width / cr.height, iRatio = nw / nh;
+    let w, h, ox, oy;
+    if (iRatio > cRatio) { w = cr.width; h = cr.width / iRatio; ox = 0; oy = (cr.height - h) / 2; }
+    else { h = cr.height; w = cr.height * iRatio; oy = 0; ox = (cr.width - w) / 2; }
+    return { left: cr.left + ox, top: cr.top + oy, width: w, height: h, containerLeft: cr.left, containerTop: cr.top };
+  }
+
   function renderStage() {
-    const marker = getMarker(currentMarkerId);
-    const slot = marker.slots[currentSlotIndex];
+    const set = getSet(currentSetId);
+    const slot = set.slots[currentSlotIndex];
+    hotspotLayer.innerHTML = "";
+    caption.textContent = `${set.name} \u2014 ${slot.angle}\u00b0`;
 
-    stageImg.src = slot.image || "";
-    caption.textContent = `${marker.name} \u2014 ${slot.angle}\u00b0`;
-    btnForward.classList.toggle("hidden", !slot.linkedMarkerId);
+    if (!slot.image) {
+      stageImg.classList.add("hidden");
+      return;
+    }
+    stageImg.classList.remove("hidden");
 
-    preloadAdjacent(marker, currentSlotIndex);
+    // Assign the load handler before swapping .src: right after reassigning
+    // .src, .complete can still read true from the PREVIOUS image for a
+    // moment in some browsers, which would draw hotspots against stale
+    // (or zeroed) natural dimensions if checked the other way round.
+    stageImg.onload = () => drawHotspots(slot.image.nextHotspots);
+    stageImg.src = slot.image.src;
+
+    preloadNeighbors(set, currentSlotIndex);
   }
 
-  function rotate(dir) {
-    const marker = getMarker(currentMarkerId);
-    currentSlotIndex = (currentSlotIndex + dir + marker.slotCount) % marker.slotCount;
+  function drawHotspots(hotspots) {
+    const rect = getPhotoRect();
+    for (const h of hotspots) {
+      if (!h.targetSetId || !getSet(h.targetSetId)) continue;
+      const dot = document.createElement("div");
+      dot.className = "hotspotDot";
+      dot.style.left = (rect.left - rect.containerLeft + h.x * rect.width) + "px";
+      dot.style.top = (rect.top - rect.containerTop + h.y * rect.height) + "px";
+      hotspotLayer.appendChild(dot);
+    }
+  }
+
+  function preloadNeighbors(set, idx) {
+    for (const off of [-1, 1, -2, 2]) {
+      const i = (idx + off + set.slotCount) % set.slotCount;
+      const img = set.slots[i].image;
+      if (img) new Image().src = img.src;
+    }
+  }
+
+  function step(dir) {
+    stepBy(dir, 1);
+  }
+
+  function stepBy(dir, n) {
+    const set = getSet(currentSetId);
+    currentSlotIndex = (currentSlotIndex + dir * n + set.slotCount) % set.slotCount;
     renderStage();
   }
 
-  function goForward() {
-    const marker = getMarker(currentMarkerId);
-    const slot = marker.slots[currentSlotIndex];
-    if (!slot.linkedMarkerId) return;
+  function onStageClick(e) {
+    const set = getSet(currentSetId);
+    const slot = set.slots[currentSlotIndex];
+    if (!slot.image) return;
 
-    const target = getMarker(slot.linkedMarkerId);
-    // keep facing the same world-frame angle, so moving forward does not spin the view around
-    const continuationSlot = nearestSlotIndex(target, slot.angle);
+    const rect = getPhotoRect();
+    const relX = (e.clientX - rect.left) / rect.width;
+    const relY = (e.clientY - rect.top) / rect.height;
+    if (relX < 0 || relX > 1 || relY < 0 || relY > 1) return; // letterbox bars
 
-    currentMarkerId = target.id;
-    currentSlotIndex = continuationSlot;
-    renderStage();
+    const hit = slot.image.nextHotspots.find((h) => {
+      const hx = rect.left + h.x * rect.width, hy = rect.top + h.y * rect.height;
+      return Math.hypot(hx - e.clientX, hy - e.clientY) <= HOTSPOT_HIT_RADIUS_PX;
+    });
+    if (hit && hit.targetSetId && getSet(hit.targetSetId)) {
+      openSet(hit.targetSetId);
+      return;
+    }
+
+    const dx = relX - 0.5;
+    if (Math.abs(dx) < CENTER_DEADZONE) return;
+    const maxDx = 0.5;
+    const bandWidth = (maxDx - CENTER_DEADZONE) / CLICK_STEP_MAX;
+    const stepSize = Math.min(CLICK_STEP_MAX, 1 + Math.floor((Math.abs(dx) - CENTER_DEADZONE) / bandWidth));
+    stepBy(dx > 0 ? 1 : -1, stepSize);
   }
 
-  function preloadAdjacent(marker, idx) {
-    const offsets = [-2, -1, 1, 2];
-    for (const off of offsets) {
-      const i = (idx + off + marker.slotCount) % marker.slotCount;
-      const img = marker.slots[i].image;
-      if (img) new Image().src = img;
-    }
-    const slot = marker.slots[idx];
-    if (slot.linkedMarkerId) {
-      const target = getMarker(slot.linkedMarkerId);
-      const ci = nearestSlotIndex(target, slot.angle);
-      const img = target.slots[ci].image;
-      if (img) new Image().src = img;
-    }
+  // ---------- Boot ----------
+
+  const params = new URLSearchParams(location.search);
+  const dir = params.get("dir");
+  if (dir) {
+    loadFromFolder(dir).catch((err) => {
+      galleryEmpty.textContent = "Napaka pri nalaganju: " + err.message;
+      galleryEmpty.classList.remove("hidden");
+    });
   }
 })();
