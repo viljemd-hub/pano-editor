@@ -339,23 +339,46 @@
     renderAll();
   }
 
+  function hasRealImage(slot) { return slot.images.some(Boolean); }
+
   function resizeSlots(set, n) {
     const old = set.slots;
     const fresh = makeSlots(n);
+    const claimed = new Set();
     for (const slot of fresh) {
-      let best = null, bestDiff = Infinity;
-      for (const o of old) {
-        if (!o.images.length) continue;
+      let best = null, bestIdx = -1, bestDiff = Infinity;
+      old.forEach((o, oi) => {
+        if (!hasRealImage(o) || claimed.has(oi)) return;
         let diff = Math.abs(o.angle - slot.angle);
         diff = Math.min(diff, 360 - diff);
-        if (diff < bestDiff) { bestDiff = diff; best = o; }
-      }
-      if (best && bestDiff <= (360 / n) / 2) slot.images = best.images;
+        if (diff < bestDiff) { bestDiff = diff; best = o; bestIdx = oi; }
+      });
+      if (best && bestDiff <= (360 / n) / 2) { slot.images = best.images; claimed.add(bestIdx); }
     }
     set.slotCount = n;
     set.slots = fresh;
     state.currentSlotIndex = 0;
     state.currentImageIndex = 0;
+  }
+
+  // Which currently-populated slots would end up with no place in a set
+  // resized to n slots (so resizeSlots would silently drop their images).
+  function findOrphanedSlots(set, n) {
+    const newAngles = [];
+    for (let i = 0; i < n; i++) newAngles.push(Math.round((i * 360) / n));
+    const tolerance = (360 / n) / 2;
+    const claimed = new Set();
+    for (const angle of newAngles) {
+      let bestIdx = -1, bestDiff = Infinity;
+      set.slots.forEach((o, oi) => {
+        if (!hasRealImage(o) || claimed.has(oi)) return;
+        let diff = Math.abs(o.angle - angle);
+        diff = Math.min(diff, 360 - diff);
+        if (diff < bestDiff) { bestDiff = diff; bestIdx = oi; }
+      });
+      if (bestIdx !== -1 && bestDiff <= tolerance) claimed.add(bestIdx);
+    }
+    return set.slots.filter((o, oi) => hasRealImage(o) && !claimed.has(oi)).map(o => o.angle);
   }
 
   function nearestSlotIndexByAngle(set, angle) {
@@ -841,6 +864,12 @@
     const set = getCurrentSet();
     if (!set) return;
     const n = Math.max(4, Math.min(72, parseInt(slotCountInput.value) || SLOT_DEFAULT));
+    const orphaned = findOrphanedSlots(set, n);
+    if (orphaned.length) {
+      slotCountInput.value = set.slotCount;
+      setStatus(`Sprememba preklicana: ${orphaned.length} slik (${orphaned.map(a => a + "\u00b0").join(", ")}) bi pri ${n} smereh ostalo brez mesta. Najprej jih pribli\u017eaj drugim z "Premik slike", ali izberi ve\u010dje \u0161tevilo smeri.`);
+      return;
+    }
     resizeSlots(set, n);
     slotCountInput.value = n;
     renderSidePanel();
