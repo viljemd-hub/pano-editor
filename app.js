@@ -15,7 +15,11 @@
     currentImageIndex: 0,
     nextId: 1,
     nextMode: false,
+    moveMode: false,
   };
+
+  let dragSourceSlotIndex = null;
+  let dragSourceDepthIndex = null;
 
   const SLOT_DEFAULT = 24;
   const STORAGE_KEY = "pano-editor-project-v2";
@@ -265,6 +269,7 @@
   const statusText = document.getElementById("statusText");
   const imageUploadInput = document.getElementById("imageUploadInput");
   const btnToggleNextMode = document.getElementById("btnToggleNextMode");
+  const btnToggleMoveMode = document.getElementById("btnToggleMoveMode");
 
   function setStatus(t) { statusText.textContent = t; }
   function uid() { return state.nextId++; }
@@ -598,6 +603,43 @@
         renderStage();
       });
 
+      if (repImg) {
+        item.draggable = true;
+        item.addEventListener("dragstart", (e) => {
+          dragSourceSlotIndex = idx;
+          dragSourceDepthIndex = depthIdx;
+          e.dataTransfer.effectAllowed = "move";
+          try { e.dataTransfer.setData("text/plain", String(idx)); } catch (err) { /* ignore */ }
+          item.classList.add("dragging");
+        });
+        item.addEventListener("dragend", () => {
+          item.classList.remove("dragging");
+          dragSourceSlotIndex = null;
+          dragSourceDepthIndex = null;
+        });
+      }
+
+      item.addEventListener("dragover", (e) => {
+        if (dragSourceSlotIndex === null || dragSourceSlotIndex === idx) return;
+        e.preventDefault();
+        item.classList.add("dragOver");
+      });
+      item.addEventListener("dragleave", () => item.classList.remove("dragOver"));
+      item.addEventListener("drop", (e) => {
+        e.preventDefault();
+        item.classList.remove("dragOver");
+        if (dragSourceSlotIndex === null || dragSourceSlotIndex === idx) return;
+        swapImageBetweenSlots(set, dragSourceSlotIndex, dragSourceDepthIndex, idx, depthIdx);
+        state.currentSlotIndex = idx;
+        state.currentImageIndex = depthIdx;
+        dragSourceSlotIndex = null;
+        dragSourceDepthIndex = null;
+        setStatus(`Slika premaknjena na ${slot.angle}\u00b0.`);
+        renderSetsBar();
+        renderSidePanel();
+        renderStage();
+      });
+
       track.appendChild(item);
     });
 
@@ -607,10 +649,34 @@
 
   // ---------- Navigation ----------
 
+  function swapImageBetweenSlots(set, srcSlotIdx, srcDepth, dstSlotIdx, dstDepth) {
+    const srcSlot = set.slots[srcSlotIdx];
+    const dstSlot = set.slots[dstSlotIdx];
+    while (srcSlot.images.length <= srcDepth) srcSlot.images.push(null);
+    while (dstSlot.images.length <= dstDepth) dstSlot.images.push(null);
+    const tmp = srcSlot.images[srcDepth];
+    srcSlot.images[srcDepth] = dstSlot.images[dstDepth];
+    dstSlot.images[dstDepth] = tmp;
+  }
+
   function stepAngle(dir) {
     const set = getCurrentSet();
     if (!set) return;
-    state.currentSlotIndex = (state.currentSlotIndex + dir + set.slotCount) % set.slotCount;
+    const newIdx = (state.currentSlotIndex + dir + set.slotCount) % set.slotCount;
+
+    if (state.moveMode) {
+      const img = getCurrentImage();
+      if (!img) { setStatus("Ni slike na trenutni poziciji za premik."); return; }
+      swapImageBetweenSlots(set, state.currentSlotIndex, state.currentImageIndex, newIdx, state.currentImageIndex);
+      state.currentSlotIndex = newIdx;
+      setStatus(`Slika premaknjena na ${set.slots[newIdx].angle}\u00b0.`);
+      renderSetsBar();
+      renderSidePanel();
+      renderStage();
+      return;
+    }
+
+    state.currentSlotIndex = newIdx;
     state.currentImageIndex = 0;
     renderSidePanel();
     renderStage();
@@ -754,6 +820,14 @@
     state.nextMode = !state.nextMode;
     btnToggleNextMode.classList.toggle("armed", state.nextMode);
     nextModeBadge.classList.toggle("hidden", !state.nextMode);
+  });
+
+  btnToggleMoveMode.addEventListener("click", () => {
+    state.moveMode = !state.moveMode;
+    btnToggleMoveMode.classList.toggle("armed", state.moveMode);
+    setStatus(state.moveMode
+      ? "Na\u010din premika slike: pu\u0161\u010dici smeri zdaj premikata trenutno sliko na novo pozicijo."
+      : "Premikanje slike izklopljeno.");
   });
 
   setNameInput.addEventListener("input", () => {
