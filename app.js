@@ -944,6 +944,15 @@
     renderStage();
   });
 
+  const HOTSPOT_HIT_RADIUS_PX = 13; // fixed screen radius, not normalized - matches viewer.js
+
+  function findHotspotIndexNear(hotspots, rect, clientX, clientY) {
+    return hotspots.findIndex(h => {
+      const hx = rect.left + h.x * rect.width, hy = rect.top + h.y * rect.height;
+      return Math.hypot(hx - clientX, hy - clientY) <= HOTSPOT_HIT_RADIUS_PX;
+    });
+  }
+
   stageEl.addEventListener("click", (e) => {
     const img = getCurrentImage();
     const rect = getPhotoRect();
@@ -957,18 +966,27 @@
     if (relX < 0 || relX > 1 || relY < 0 || relY > 1) return; // clicked letterbox bars
 
     if (state.nextMode) {
-      img.nextHotspots.push({ x: relX, y: relY, targetSetId: null });
-      renderSidePanel();
-      renderStage();
-      setStatus("Dodan \"Naprej\" marker \u2014 izberi cilj v stranski plo\u0161\u010di.");
+      // Clicking near an EXISTING marker removes it instead of stacking a
+      // duplicate on top - without this, repeatedly clicking the same spot
+      // (e.g. trying to "delete" it this way) silently piles up overlapping
+      // hotspots that only the sidebar list reveals as separate entries.
+      const hitIdx = findHotspotIndexNear(img.nextHotspots, rect, e.clientX, e.clientY);
+      if (hitIdx >= 0) {
+        img.nextHotspots.splice(hitIdx, 1);
+        renderSidePanel();
+        renderStage();
+        setStatus("\"Naprej\" marker odstranjen.");
+      } else {
+        img.nextHotspots.push({ x: relX, y: relY, targetSetId: null });
+        renderSidePanel();
+        renderStage();
+        setStatus("Dodan \"Naprej\" marker \u2014 izberi cilj v stranski plo\u0161\u010di.");
+      }
       return;
     }
 
-    const HOTSPOT_HIT_RADIUS_PX = 13; // fixed screen radius, not normalized - matches viewer.js
-    const hit = img.nextHotspots.find(h => {
-      const hx = rect.left + h.x * rect.width, hy = rect.top + h.y * rect.height;
-      return Math.hypot(hx - e.clientX, hy - e.clientY) <= HOTSPOT_HIT_RADIUS_PX;
-    });
+    const hitIdx = findHotspotIndexNear(img.nextHotspots, rect, e.clientX, e.clientY);
+    const hit = hitIdx >= 0 ? img.nextHotspots[hitIdx] : null;
     const targetSet = hit && state.sets.find(s => s.id === hit.targetSetId);
     if (targetSet) {
       selectSet(targetSet.id);
