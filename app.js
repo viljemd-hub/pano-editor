@@ -256,6 +256,56 @@
     }
   }
 
+  // Picks a folder of already-taken photos (not previously processed by
+  // this app) and spreads them evenly across a brand new set, one photo per
+  // slot, in filename order - for when the photos already exist on disk
+  // instead of being uploaded one direction at a time through the side
+  // panel.
+  async function bulkImportPhotoFolder() {
+    if (!window.showDirectoryPicker) {
+      setStatus("Ta brskalnik ne podpira File System Access API.");
+      return;
+    }
+    let dir;
+    try {
+      dir = await window.showDirectoryPicker({ mode: "read" });
+    } catch (err) {
+      if (err.name !== "AbortError") setStatus("Napaka pri izbiri mape: " + err.message);
+      return;
+    }
+
+    const entries = [];
+    for await (const [name, handle] of dir.entries()) {
+      if (handle.kind === "file" && /\.(jpe?g|png|webp|gif|avif)$/i.test(name)) entries.push({ name, handle });
+    }
+    if (!entries.length) {
+      setStatus("V izbrani mapi ni najdenih slik.");
+      return;
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+
+    const n = entries.length;
+    setStatus(`Zajemam ${n} slik \u2026`);
+    const newSet = { id: uid(), name: dir.name || `Set ${state.sets.length + 1}`, slotCount: n, slots: [] };
+    for (let i = 0; i < n; i++) {
+      const file = await entries[i].handle.getFile();
+      newSet.slots.push({
+        angle: Math.round((i * 360) / n),
+        image: { src: await readFileAsDataURL(file), nextHotspots: [] },
+      });
+    }
+    state.sets.push(newSet);
+
+    if (folderMode) {
+      setStatus(`Kopiram ${n} slik v projektno mapo \u2026`);
+      await migrateSetImagesToFolder(newSet);
+      await saveProjectToFolder();
+    }
+
+    selectSet(newSet.id);
+    setStatus(`Zajeta mapa: ustvarjen set "${newSet.name}" z ${n} slikami, po vrstnem redu imen datotek.`);
+  }
+
   // ---------- DOM refs ----------
 
   const stageEl = document.getElementById("stage");
@@ -811,6 +861,7 @@
   });
 
   document.getElementById("btnImportSetFolder").addEventListener("click", importSetFolder);
+  document.getElementById("btnBulkImportFolder").addEventListener("click", bulkImportPhotoFolder);
   document.getElementById("btnAngleLeft").addEventListener("click", () => stepAngle(-1));
   document.getElementById("btnAngleRight").addEventListener("click", () => stepAngle(1));
 
