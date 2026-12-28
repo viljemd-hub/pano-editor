@@ -188,7 +188,7 @@
     return { left: cr.left + ox, top: cr.top + oy, width: w, height: h, containerLeft: cr.left, containerTop: cr.top };
   }
 
-  const FADE_MS = 220; // must match the CSS transition duration on .stagePhoto/#hotspotLayer
+  const FADE_MS = 600; // must match the CSS transition duration on .stagePhoto/#hotspotLayer
 
   function renderStage() {
     const set = getSet(currentSetId);
