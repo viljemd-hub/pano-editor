@@ -56,16 +56,15 @@
 
       <div class="field">
         <label>Trenutna pozicija</label>
-        <div id="posReadout" class="hint">—</div>
+        <div class="posRow">
+          <span id="posReadout" class="hint">—</span>
+          <button id="btnSetEntryDirection" class="small" title="Nastavi to smer kot začetno (0°) — prva se naloži ob vstopu v set">Nastavi 0°</button>
+        </div>
       </div>
 
       <div class="field navRow">
         <button id="btnAngleLeft" title="Prejšnja smer">◀ smer</button>
         <button id="btnAngleRight" title="Naslednja smer">smer ▶</button>
-      </div>
-      <div class="field">
-        <button id="btnSetEntryDirection" class="full">Nastavi kot začetno smer (0°)</button>
-        <div class="hint small">Ta slika se bo prva naložila, ko se vstopi v ta set.</div>
       </div>
       <div class="field">
         <button id="btnToggleMoveMode" class="full">Premik slike ◀ smer ▶</button>

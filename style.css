@@ -59,6 +59,16 @@ button:hover, .fileBtn:hover { border-color: var(--accent); }
 
 button.full, .fileBtn.full { width: 100%; }
 
+button.small { padding: 4px 8px; font-size: 11px; flex-shrink: 0; }
+
+.posRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.posRow #posReadout { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 button.danger {
   background: transparent;
   border-color: var(--danger);
