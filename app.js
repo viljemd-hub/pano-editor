@@ -400,6 +400,26 @@
     setStatus(`Trak strnjen na ${k} smeri (od prej ${oldCount}).`);
   }
 
+  // Rotates the ring so the currently viewed slot becomes 0° / array index 0
+  // — the slot a viewer lands on first when it enters this set — without
+  // moving any image's neighbors (the ring itself just gets relabeled).
+  function setEntryDirection(set) {
+    const n = set.slots.length;
+    if (!n || state.currentSlotIndex === 0) {
+      setStatus("Ta smer je \u017ee za\u010detna (0\u00b0).");
+      return;
+    }
+    const offset = state.currentSlotIndex;
+    const rotated = [];
+    for (let i = 0; i < n; i++) {
+      const src = set.slots[(offset + i) % n];
+      rotated.push({ angle: Math.round((i * 360) / n), image: src.image });
+    }
+    set.slots = rotated;
+    state.currentSlotIndex = 0;
+    setStatus("Za\u010detna smer (0\u00b0) nastavljena \u2014 ta slika se bo naprej nalo\u017eila prva.");
+  }
+
   // ---------- Stage geometry ----------
   // The displayed photo is letterboxed (object-fit: contain) inside #stage;
   // this maps between screen pixels and the photo's own 0..1 content rect,
@@ -829,6 +849,15 @@
     setStatus(state.moveMode
       ? "Na\u010din premika slike: pu\u0161\u010dici smeri zdaj premikata trenutno sliko na novo pozicijo."
       : "Premikanje slike izklopljeno.");
+  });
+
+  document.getElementById("btnSetEntryDirection").addEventListener("click", () => {
+    const set = getCurrentSet();
+    if (!set) return;
+    setEntryDirection(set);
+    renderSetsBar();
+    renderSidePanel();
+    renderStage();
   });
 
   setNameInput.addEventListener("input", () => {
