@@ -2,33 +2,32 @@
   "use strict";
 
   // ---------- State ----------
-  // A "set" is one physical spot: a ring of angular slots, each holding an
-  // ordered depth sequence of photos (walking further in that bearing).
-  // Clicking the stage photo resolves (angle -> slot, distance -> depth)
-  // automatically. "Next" hotspots are the only manually-targeted links,
-  // placed at an exact pixel and pointing at a different set entirely.
+  // A "set" is one physical spot: a ring of angular slots, each holding at
+  // most one photo (the direction you'd see looking that way). Clicking the
+  // stage photo resolves direction by the angle from center and moves to
+  // that slot. "Next" hotspots are the only manually-targeted links, placed
+  // at an exact pixel and pointing at a different set entirely.
 
   const state = {
     sets: [],
     currentSetId: null,
     currentSlotIndex: 0,
-    currentImageIndex: 0,
     nextId: 1,
     nextMode: false,
     moveMode: false,
   };
 
   let dragSourceSlotIndex = null;
-  let dragSourceDepthIndex = null;
 
   const SLOT_DEFAULT = 24;
   const STORAGE_KEY = "pano-editor-project-v2";
+  const CENTER_DEADZONE = 0.04; // normalized radius near the crosshair that ignores clicks
 
   // ---------- Folder mode (File System Access API) ----------
   // When a project folder is chosen, images are real files on disk
-  // (set-<id>/a<slot>_d<depth>.<ext>) plus project.json + per-set meta.json,
-  // instead of base64 embedded in one JSON blob. localStorage autosave is
-  // only used as a fallback when no folder is connected.
+  // (set-<id>/a<slot>.<ext>) plus project.json + per-set meta.json, instead
+  // of base64 embedded in one JSON blob. localStorage autosave is only used
+  // as a fallback when no folder is connected.
 
   let rootDirHandle = null;
   let pendingPermissionHandle = null;
@@ -93,7 +92,7 @@
   async function saveProjectToFolder() {
     if (!folderMode || !rootDirHandle) return;
     const index = {
-      version: 3,
+      version: 4,
       sets: state.sets.map(s => ({ id: s.id, name: s.name, slotCount: s.slotCount, dir: `set-${s.id}` })),
     };
     await writeFile(rootDirHandle, "project.json", new Blob([JSON.stringify(index, null, 2)], { type: "application/json" }));
@@ -104,10 +103,10 @@
         slotCount: set.slotCount,
         slots: set.slots.map(slot => ({
           angle: slot.angle,
-          images: slot.images.map(img => img ? {
-            file: img.fileName,
-            nextHotspots: img.nextHotspots.map(h => ({ x: h.x, y: h.y, targetSetId: h.targetSetId })),
-          } : null),
+          image: slot.image ? {
+            file: slot.image.fileName,
+            nextHotspots: slot.image.nextHotspots.map(h => ({ x: h.x, y: h.y, targetSetId: h.targetSetId })),
+          } : null,
         })),
       };
       await writeFile(setDir, "meta.json", new Blob([JSON.stringify(meta, null, 2)], { type: "application/json" }));
@@ -120,6 +119,16 @@
     folderSaveTimer = setTimeout(() => {
       saveProjectToFolder().catch(err => setStatus("Napaka pri shranjevanju v mapo: " + err.message));
     }, 400);
+  }
+
+  // Accepts either the current {angle, image} shape or the older
+  // {angle, images:[...]} depth-sequence shape (pre-dates removing depth),
+  // taking the first real image from the old array so existing on-disk
+  // projects aren't silently emptied out.
+  function normalizeSlotMeta(slotMeta) {
+    if ("image" in slotMeta) return { angle: slotMeta.angle, imageMeta: slotMeta.image };
+    const first = (slotMeta.images || []).find(Boolean) || null;
+    return { angle: slotMeta.angle, imageMeta: first };
   }
 
   async function loadProjectFromFolder() {
@@ -136,14 +145,11 @@
       const setDir = await rootDirHandle.getDirectoryHandle(entry.dir);
       const meta = JSON.parse(await (await (await setDir.getFileHandle("meta.json")).getFile()).text());
       const slots = [];
-      for (const slotMeta of meta.slots) {
-        const images = [];
-        for (const imgMeta of slotMeta.images) {
-          if (!imgMeta) { images.push(null); continue; }
-          const file = await (await setDir.getFileHandle(imgMeta.file)).getFile();
-          images.push({ src: URL.createObjectURL(file), fileName: imgMeta.file, nextHotspots: imgMeta.nextHotspots || [] });
-        }
-        slots.push({ angle: slotMeta.angle, images });
+      for (const slotMetaRaw of meta.slots) {
+        const { angle, imageMeta } = normalizeSlotMeta(slotMetaRaw);
+        if (!imageMeta) { slots.push({ angle, image: null }); continue; }
+        const file = await (await setDir.getFileHandle(imageMeta.file)).getFile();
+        slots.push({ angle, image: { src: URL.createObjectURL(file), fileName: imageMeta.file, nextHotspots: imageMeta.nextHotspots || [] } });
       }
       sets.push({ id: entry.id, name: entry.name, slotCount: entry.slotCount, slots });
       maxId = Math.max(maxId, entry.id);
@@ -152,7 +158,6 @@
     state.nextId = maxId + 1;
     state.currentSetId = sets[0] ? sets[0].id : null;
     state.currentSlotIndex = 0;
-    state.currentImageIndex = 0;
     return true;
   }
 
@@ -160,16 +165,13 @@
     const setDir = await getSetDirHandle(set, { create: true });
     for (let si = 0; si < set.slots.length; si++) {
       const slot = set.slots[si];
-      for (let di = 0; di < slot.images.length; di++) {
-        const img = slot.images[di];
-        if (!img || img.fileName) continue;
-        const resp = await fetch(img.src);
-        const blob = await resp.blob();
-        const ext = extFromMime(blob.type);
-        const fileName = `a${String(si).padStart(3, "0")}_d${di}.${ext}`;
-        await writeFile(setDir, fileName, blob);
-        img.fileName = fileName;
-      }
+      if (!slot.image || slot.image.fileName) continue;
+      const resp = await fetch(slot.image.src);
+      const blob = await resp.blob();
+      const ext = extFromMime(blob.type);
+      const fileName = `a${String(si).padStart(3, "0")}.${ext}`;
+      await writeFile(setDir, fileName, blob);
+      slot.image.fileName = fileName;
     }
   }
 
@@ -205,7 +207,7 @@
         renderAll();
         setStatus(`Projekt naložen iz mape "${handle.name}" (${state.sets.length} setov).`);
       } else {
-        if (state.sets.some(s => s.slots.some(sl => sl.images.some(i => i)))) {
+        if (state.sets.some(s => s.slots.some(sl => sl.image))) {
           setStatus("Prena\u0161am obstoje\u010de slike v mapo \u2026");
           await migrateInMemoryImagesToFolder();
         } else if (!state.sets.length) {
@@ -233,14 +235,11 @@
       const dir = await window.showDirectoryPicker({ mode: "read" });
       const meta = JSON.parse(await (await (await dir.getFileHandle("meta.json")).getFile()).text());
       const newSet = { id: uid(), name: (meta.name || dir.name) + " (uvo\u017een)", slotCount: meta.slotCount || SLOT_DEFAULT, slots: [] };
-      for (const slotMeta of meta.slots) {
-        const images = [];
-        for (const imgMeta of slotMeta.images) {
-          if (!imgMeta) { images.push(null); continue; }
-          const file = await (await dir.getFileHandle(imgMeta.file)).getFile();
-          images.push({ src: await readFileAsDataURL(file), nextHotspots: imgMeta.nextHotspots || [] });
-        }
-        newSet.slots.push({ angle: slotMeta.angle, images });
+      for (const slotMetaRaw of meta.slots) {
+        const { angle, imageMeta } = normalizeSlotMeta(slotMetaRaw);
+        if (!imageMeta) { newSet.slots.push({ angle, image: null }); continue; }
+        const file = await (await dir.getFileHandle(imageMeta.file)).getFile();
+        newSet.slots.push({ angle, image: { src: await readFileAsDataURL(file), nextHotspots: imageMeta.nextHotspots || [] } });
       }
       state.sets.push(newSet);
       if (folderMode) {
@@ -278,7 +277,7 @@
 
   function makeSlots(n) {
     const slots = [];
-    for (let i = 0; i < n; i++) slots.push({ angle: Math.round((i * 360) / n), images: [] });
+    for (let i = 0; i < n; i++) slots.push({ angle: Math.round((i * 360) / n), image: null });
     return slots;
   }
 
@@ -300,15 +299,12 @@
     state.sets = state.sets.filter(s => s.id !== set.id);
     for (const other of state.sets) {
       for (const slot of other.slots) {
-        for (const img of slot.images) {
-          if (!img) continue;
-          img.nextHotspots = img.nextHotspots.filter(h => h.targetSetId !== set.id);
-        }
+        if (!slot.image) continue;
+        slot.image.nextHotspots = slot.image.nextHotspots.filter(h => h.targetSetId !== set.id);
       }
     }
     state.currentSetId = state.sets[0] ? state.sets[0].id : null;
     state.currentSlotIndex = 0;
-    state.currentImageIndex = 0;
     setStatus(`Izbrisan "${set.name}".`);
     renderAll();
     if (folderMode && rootDirHandle) {
@@ -328,18 +324,16 @@
 
   function getCurrentImage() {
     const slot = getCurrentSlot();
-    if (!slot) return null;
-    return slot.images[state.currentImageIndex] || null;
+    return slot ? slot.image : null;
   }
 
   function selectSet(id) {
     state.currentSetId = id;
     state.currentSlotIndex = 0;
-    state.currentImageIndex = 0;
     renderAll();
   }
 
-  function hasRealImage(slot) { return slot.images.some(Boolean); }
+  function hasRealImage(slot) { return !!slot.image; }
 
   function resizeSlots(set, n) {
     const old = set.slots;
@@ -353,12 +347,11 @@
         diff = Math.min(diff, 360 - diff);
         if (diff < bestDiff) { bestDiff = diff; best = o; bestIdx = oi; }
       });
-      if (best && bestDiff <= (360 / n) / 2) { slot.images = best.images; claimed.add(bestIdx); }
+      if (best && bestDiff <= (360 / n) / 2) { slot.image = best.image; claimed.add(bestIdx); }
     }
     set.slotCount = n;
     set.slots = fresh;
     state.currentSlotIndex = 0;
-    state.currentImageIndex = 0;
   }
 
   // Which currently-populated slots would end up with no place in a set
@@ -396,13 +389,12 @@
     let newCurrentIndex = 0;
     sorted.forEach((stop, i) => {
       const angle = Math.round((i * 360) / k);
-      fresh.push({ angle, images: stop.images });
+      fresh.push({ angle, image: stop.image });
       if (stop === currentStop) newCurrentIndex = i;
     });
     set.slotCount = k;
     set.slots = fresh;
     state.currentSlotIndex = newCurrentIndex;
-    state.currentImageIndex = Math.min(state.currentImageIndex, Math.max(0, fresh[newCurrentIndex].images.length - 1));
     setStatus(`Trak strnjen na ${k} smeri (od prej ${oldCount}).`);
   }
 
@@ -420,7 +412,7 @@
   // ---------- Stage geometry ----------
   // The displayed photo is letterboxed (object-fit: contain) inside #stage;
   // this maps between screen pixels and the photo's own 0..1 content rect,
-  // which is what angle/distance math and stored hotspots must use.
+  // which is what angle math and stored hotspots must use.
 
   function getPhotoRect() {
     const cr = stageEl.getBoundingClientRect();
@@ -444,28 +436,33 @@
 
   function serializeProject() {
     return {
-      version: 2,
+      version: 4,
       sets: state.sets.map(s => ({
         id: s.id, name: s.name, slotCount: s.slotCount,
         slots: s.slots.map(slot => ({
           angle: slot.angle,
-          images: slot.images.map(img => img ? {
-            src: img.src,
-            nextHotspots: img.nextHotspots.map(h => ({ x: h.x, y: h.y, targetSetId: h.targetSetId })),
-          } : null),
+          image: slot.image ? {
+            src: slot.image.src,
+            nextHotspots: slot.image.nextHotspots.map(h => ({ x: h.x, y: h.y, targetSetId: h.targetSetId })),
+          } : null,
         })),
       })),
     };
   }
 
   function loadProject(data) {
-    state.sets = data.sets || [];
+    state.sets = (data.sets || []).map(s => ({
+      id: s.id, name: s.name, slotCount: s.slotCount,
+      slots: s.slots.map(slotRaw => {
+        const { angle, imageMeta } = normalizeSlotMeta(slotRaw);
+        return { angle, image: imageMeta ? { src: imageMeta.src, nextHotspots: imageMeta.nextHotspots || [] } : null };
+      }),
+    }));
     let maxId = 0;
     for (const s of state.sets) maxId = Math.max(maxId, s.id);
     state.nextId = maxId + 1;
     state.currentSetId = state.sets[0] ? state.sets[0].id : null;
     state.currentSlotIndex = 0;
-    state.currentImageIndex = 0;
   }
 
   let saveWarned = false;
@@ -499,10 +496,10 @@
       const chip = document.createElement("div");
       chip.className = "setChip" + (set.id === state.currentSetId ? " active" : "");
 
-      const firstImg = set.slots[0].images[0];
-      if (firstImg && firstImg.src) {
+      const firstImg = set.slots.find(hasRealImage);
+      if (firstImg) {
         const img = document.createElement("img");
-        img.src = firstImg.src;
+        img.src = firstImg.image.src;
         chip.appendChild(img);
       } else {
         const ph = document.createElement("div");
@@ -529,12 +526,7 @@
     slotCountInput.value = set ? set.slotCount : SLOT_DEFAULT;
     slotCountInput.disabled = !set;
 
-    if (!set || !slot) {
-      posReadout.textContent = "—";
-    } else {
-      const depthLabel = slot.images.length ? `${state.currentImageIndex + 1}/${slot.images.length}` : "0/0";
-      posReadout.textContent = `Smer: ${slot.angle}\u00b0 \u00b7 Globina: ${depthLabel}`;
-    }
+    posReadout.textContent = (!set || !slot) ? "—" : `Smer: ${slot.angle}\u00b0`;
 
     renderHotspotList(img);
   }
@@ -626,12 +618,9 @@
       const item = document.createElement("div");
       item.className = "filmItem" + (idx === state.currentSlotIndex ? " active" : "");
 
-      const depthIdx = Math.min(state.currentImageIndex, Math.max(0, slot.images.length - 1));
-      const repImg = slot.images[depthIdx];
-
-      if (repImg && repImg.src) {
+      if (slot.image) {
         const img = document.createElement("img");
-        img.src = repImg.src;
+        img.src = slot.image.src;
         item.appendChild(img);
       } else {
         const ph = document.createElement("div");
@@ -646,16 +635,14 @@
 
       item.addEventListener("click", () => {
         state.currentSlotIndex = idx;
-        state.currentImageIndex = Math.min(state.currentImageIndex, Math.max(0, slot.images.length - 1));
         renderSidePanel();
         renderStage();
       });
 
-      if (repImg) {
+      if (slot.image) {
         item.draggable = true;
         item.addEventListener("dragstart", (e) => {
           dragSourceSlotIndex = idx;
-          dragSourceDepthIndex = depthIdx;
           e.dataTransfer.effectAllowed = "move";
           try { e.dataTransfer.setData("text/plain", String(idx)); } catch (err) { /* ignore */ }
           item.classList.add("dragging");
@@ -663,7 +650,6 @@
         item.addEventListener("dragend", () => {
           item.classList.remove("dragging");
           dragSourceSlotIndex = null;
-          dragSourceDepthIndex = null;
         });
       }
 
@@ -677,11 +663,9 @@
         e.preventDefault();
         item.classList.remove("dragOver");
         if (dragSourceSlotIndex === null || dragSourceSlotIndex === idx) return;
-        swapImageBetweenSlots(set, dragSourceSlotIndex, dragSourceDepthIndex, idx, depthIdx);
+        swapImageBetweenSlots(set, dragSourceSlotIndex, idx);
         state.currentSlotIndex = idx;
-        state.currentImageIndex = depthIdx;
         dragSourceSlotIndex = null;
-        dragSourceDepthIndex = null;
         setStatus(`Slika premaknjena na ${slot.angle}\u00b0.`);
         renderSetsBar();
         renderSidePanel();
@@ -697,14 +681,12 @@
 
   // ---------- Navigation ----------
 
-  function swapImageBetweenSlots(set, srcSlotIdx, srcDepth, dstSlotIdx, dstDepth) {
+  function swapImageBetweenSlots(set, srcSlotIdx, dstSlotIdx) {
     const srcSlot = set.slots[srcSlotIdx];
     const dstSlot = set.slots[dstSlotIdx];
-    while (srcSlot.images.length <= srcDepth) srcSlot.images.push(null);
-    while (dstSlot.images.length <= dstDepth) dstSlot.images.push(null);
-    const tmp = srcSlot.images[srcDepth];
-    srcSlot.images[srcDepth] = dstSlot.images[dstDepth];
-    dstSlot.images[dstDepth] = tmp;
+    const tmp = srcSlot.image;
+    srcSlot.image = dstSlot.image;
+    dstSlot.image = tmp;
   }
 
   function stepAngle(dir) {
@@ -715,7 +697,7 @@
     if (state.moveMode) {
       const img = getCurrentImage();
       if (!img) { setStatus("Ni slike na trenutni poziciji za premik."); return; }
-      swapImageBetweenSlots(set, state.currentSlotIndex, state.currentImageIndex, newIdx, state.currentImageIndex);
+      swapImageBetweenSlots(set, state.currentSlotIndex, newIdx);
       state.currentSlotIndex = newIdx;
       setStatus(`Slika premaknjena na ${set.slots[newIdx].angle}\u00b0.`);
       renderSetsBar();
@@ -725,37 +707,25 @@
     }
 
     state.currentSlotIndex = newIdx;
-    state.currentImageIndex = 0;
     renderSidePanel();
     renderStage();
   }
 
-  function stepDepth(dir) {
-    const slot = getCurrentSlot();
-    if (!slot || !slot.images.length) return;
-    state.currentImageIndex = Math.max(0, Math.min(slot.images.length - 1, state.currentImageIndex + dir));
-    renderSidePanel();
-    renderStage();
-  }
-
+  // Click position resolves only the direction (angle from center) — the
+  // nearest slot to that bearing. Distance from center is intentionally
+  // ignored (there is no depth dimension), except for a small deadzone right
+  // at the crosshair, where the angle would be too noisy to mean anything.
   function navigateByClick(relX, relY) {
     const set = getCurrentSet();
     if (!set) return;
 
     const dx = relX - 0.5, dy = relY - 0.5;
+    if (Math.hypot(dx, dy) < CENTER_DEADZONE) return;
+
     let angle = (Math.atan2(dx, -dy) * 180) / Math.PI;
     if (angle < 0) angle += 360;
 
-    const dist = Math.hypot(dx, dy);
-    const maxDist = 0.5; // normalized half-diagonal reach of the photo
-    const fraction = Math.max(0, Math.min(1, dist / maxDist));
-
-    const slotIndex = nearestSlotIndexByAngle(set, angle);
-    const slot = set.slots[slotIndex];
-    const depthIndex = slot.images.length ? Math.round(fraction * (slot.images.length - 1)) : 0;
-
-    state.currentSlotIndex = slotIndex;
-    state.currentImageIndex = depthIndex;
+    state.currentSlotIndex = nearestSlotIndexByAngle(set, angle);
     renderSidePanel();
     renderStage();
   }
@@ -774,25 +744,24 @@
     const set = getCurrentSet();
     const slot = getCurrentSlot();
     if (!slot || !set) return;
-    while (slot.images.length <= state.currentImageIndex) slot.images.push(null);
 
     if (folderMode) {
       const ext = extFromMime(file.type);
-      const fileName = `a${String(state.currentSlotIndex).padStart(3, "0")}_d${state.currentImageIndex}.${ext}`;
+      const fileName = `a${String(state.currentSlotIndex).padStart(3, "0")}.${ext}`;
       try {
         const setDir = await getSetDirHandle(set, { create: true });
         await writeFile(setDir, fileName, file);
-        slot.images[state.currentImageIndex] = { src: URL.createObjectURL(file), fileName, nextHotspots: [] };
+        slot.image = { src: URL.createObjectURL(file), fileName, nextHotspots: [] };
       } catch (err) {
         setStatus("Napaka pri pisanju datoteke: " + err.message);
         return;
       }
     } else {
       const src = await readFileAsDataURL(file);
-      slot.images[state.currentImageIndex] = { src, nextHotspots: [] };
+      slot.image = { src, nextHotspots: [] };
     }
 
-    setStatus(`Slika nalo\u017eena (${slot.angle}\u00b0, globina ${state.currentImageIndex + 1}).`);
+    setStatus(`Slika nalo\u017eena (${slot.angle}\u00b0).`);
     renderSetsBar();
     renderSidePanel();
     renderStage();
@@ -827,27 +796,14 @@
   document.getElementById("btnImportSetFolder").addEventListener("click", importSetFolder);
   document.getElementById("btnAngleLeft").addEventListener("click", () => stepAngle(-1));
   document.getElementById("btnAngleRight").addEventListener("click", () => stepAngle(1));
-  document.getElementById("btnDepthLeft").addEventListener("click", () => stepDepth(-1));
-  document.getElementById("btnDepthRight").addEventListener("click", () => stepDepth(1));
-
-  document.getElementById("btnAppendDepth").addEventListener("click", () => {
-    const slot = getCurrentSlot();
-    if (!slot) return;
-    slot.images.push(null);
-    state.currentImageIndex = slot.images.length - 1;
-    renderSidePanel();
-    renderStage();
-    imageUploadInput.click();
-  });
 
   document.getElementById("btnDeleteImage").addEventListener("click", async () => {
     const set = getCurrentSet();
     const slot = getCurrentSlot();
-    if (!slot || !slot.images.length) return;
-    const removed = slot.images[state.currentImageIndex];
-    slot.images.splice(state.currentImageIndex, 1);
-    state.currentImageIndex = Math.max(0, Math.min(slot.images.length - 1, state.currentImageIndex));
-    if (folderMode && removed && removed.fileName && set) {
+    if (!slot || !slot.image) return;
+    const removed = slot.image;
+    slot.image = null;
+    if (folderMode && removed.fileName && set) {
       try {
         const setDir = await getSetDirHandle(set);
         await setDir.removeEntry(removed.fileName);
