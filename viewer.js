@@ -18,8 +18,15 @@
   const galleryGrid = document.getElementById("galleryGrid");
   const galleryEmpty = document.getElementById("galleryEmpty");
   const stageEl = document.getElementById("stage");
-  const stageImg = document.getElementById("stageImg");
   const hotspotLayer = document.getElementById("hotspotLayer");
+  // Two stacked <img> layers so a crossfade can show the incoming photo
+  // fading IN while the outgoing one fades OUT at the same time (a single
+  // <img> fading out-then-in dips to black in between). frontImg always
+  // points at whichever one currently holds the CURRENT slot's photo -
+  // that's the one click/hotspot math measures against.
+  let frontImg = document.getElementById("stageImgA");
+  let backImg = document.getElementById("stageImgB");
+  let pendingHideTimer = null;
   const caption = document.getElementById("caption");
   const importInput = document.getElementById("importInput");
 
@@ -171,9 +178,9 @@
   // Same letterbox math as the editor: the photo is object-fit: contain
   // inside #stage, and both the stored hotspot coordinates and the click
   // math are normalized to the photo's own content rect, not the stage's.
-  function getPhotoRect() {
+  function getPhotoRect(img) {
     const cr = stageEl.getBoundingClientRect();
-    const nw = stageImg.naturalWidth || 1, nh = stageImg.naturalHeight || 1;
+    const nw = img.naturalWidth || 1, nh = img.naturalHeight || 1;
     const cRatio = cr.width / cr.height, iRatio = nw / nh;
     let w, h, ox, oy;
     if (iRatio > cRatio) { w = cr.width; h = cr.width / iRatio; ox = 0; oy = (cr.height - h) / 2; }
@@ -181,48 +188,55 @@
     return { left: cr.left + ox, top: cr.top + oy, width: w, height: h, containerLeft: cr.left, containerTop: cr.top };
   }
 
-  // Crossfade is done as fade-out then fade-in (one <img>, not two stacked
-  // ones) - simple, and plenty for a still-photo panorama. FADE_MS must
-  // match the CSS transition duration on #stageImg/#hotspotLayer.
-  const FADE_MS = 220;
+  const FADE_MS = 220; // must match the CSS transition duration on .stagePhoto/#hotspotLayer
 
   function renderStage() {
     const set = getSet(currentSetId);
     const slot = set.slots[currentSlotIndex];
     caption.textContent = `${set.name} \u2014 ${slot.angle}\u00b0`;
 
+    clearTimeout(pendingHideTimer);
+
     if (!slot.image) {
       hotspotLayer.innerHTML = "";
-      stageImg.classList.add("hidden");
-      stageEl.classList.remove("fading");
+      hotspotLayer.classList.remove("visible");
+      frontImg.classList.remove("visible", "hidden");
+      frontImg.classList.add("hidden");
+      backImg.classList.remove("visible");
+      backImg.classList.add("hidden");
       return;
     }
 
-    const swapIn = () => {
-      hotspotLayer.innerHTML = "";
-      // Assign the load handler before swapping .src: right after
-      // reassigning .src, .complete can still read true from the PREVIOUS
-      // image for a moment in some browsers, which would draw hotspots
-      // against stale (or zeroed) natural dimensions if checked the other
-      // way round.
-      stageImg.onload = () => {
-        drawHotspots(slot.image.nextHotspots);
-        requestAnimationFrame(() => stageEl.classList.remove("fading"));
-      };
-      stageImg.classList.remove("hidden");
-      stageImg.src = slot.image.src;
-    };
+    // Load the new photo into the currently-BACK layer, then crossfade:
+    // it fades in while the old front layer fades out at the same time -
+    // the two swap roles once the transition has had time to finish.
+    const incoming = backImg;
+    const outgoing = frontImg;
 
-    const wasHidden = stageImg.classList.contains("hidden");
-    stageEl.classList.add("fading");
-    if (wasHidden) swapIn(); // nothing on screen yet - just fade the new photo in
-    else setTimeout(swapIn, FADE_MS); // let the current photo fade out first
+    incoming.classList.remove("hidden");
+    // Assign the load handler before swapping .src: right after
+    // reassigning .src, .complete can still read true from the PREVIOUS
+    // image for a moment in some browsers, which would draw hotspots
+    // against stale (or zeroed) natural dimensions if checked the other
+    // way round.
+    incoming.onload = () => {
+      hotspotLayer.innerHTML = "";
+      drawHotspots(slot.image.nextHotspots, incoming);
+      hotspotLayer.classList.add("visible");
+      incoming.classList.add("visible");
+      outgoing.classList.remove("visible");
+      pendingHideTimer = setTimeout(() => outgoing.classList.add("hidden"), FADE_MS);
+    };
+    incoming.src = slot.image.src;
+
+    frontImg = incoming;
+    backImg = outgoing;
 
     preloadNeighbors(set, currentSlotIndex);
   }
 
-  function drawHotspots(hotspots) {
-    const rect = getPhotoRect();
+  function drawHotspots(hotspots, img) {
+    const rect = getPhotoRect(img);
     for (const h of hotspots) {
       if (!h.targetSetId || !getSet(h.targetSetId)) continue;
       const dot = document.createElement("div");
@@ -256,7 +270,7 @@
     const slot = set.slots[currentSlotIndex];
     if (!slot.image) return;
 
-    const rect = getPhotoRect();
+    const rect = getPhotoRect(frontImg);
     const relX = (e.clientX - rect.left) / rect.width;
     const relY = (e.clientY - rect.top) / rect.height;
     if (relX < 0 || relX > 1 || relY < 0 || relY > 1) return; // letterbox bars
