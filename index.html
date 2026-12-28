@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pano Editor</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <div class="brand">Pano Editor</div>
+    <div class="actions">
+      <span id="folderStatus" class="hint small">Mapa: ni izbrana (slike v JSON)</span>
+      <button id="btnPickFolder">Izberi/ustvari mapo</button>
+      <button id="btnImportSetFolder">Uvozi set (mapa)</button>
+      <button id="btnExport">Export JSON</button>
+      <label class="fileBtn">Import JSON
+        <input type="file" id="importInput" accept="application/json" hidden>
+      </label>
+    </div>
+  </header>
+
+  <div id="setsBar">
+    <div id="setsBarList"></div>
+    <button id="btnAddSet">+ Nov set</button>
+  </div>
+
+  <main id="layout">
+
+    <div id="stageColumn">
+      <section id="stage">
+        <img id="stageImg" alt="" class="hidden">
+        <div id="hotspotLayer"></div>
+        <div id="centerMark"></div>
+        <div id="emptyPrompt">
+          Ta smer še nima slike.<br>Klikni za nalaganje prve slike tega seta.
+        </div>
+        <div id="nextModeBadge" class="hidden">Način: dodajanje "Naprej" markerja — klikni na sliko</div>
+      </section>
+
+      <div id="filmRows">
+        <div class="filmRow">
+          <div class="filmLabel">Smer (sosednji sloti)</div>
+          <div class="filmTrack" id="angleFilmTrack"></div>
+        </div>
+      </div>
+    </div>
+
+    <aside id="sidePanel">
+      <div class="field">
+        <label>Ime seta</label>
+        <input type="text" id="setName" placeholder="npr. Dnevna soba">
+      </div>
+
+      <div class="field">
+        <label>Trenutna pozicija</label>
+        <div id="posReadout" class="hint">—</div>
+      </div>
+
+      <div class="field navRow">
+        <button id="btnAngleLeft" title="Prejšnja smer">◀ smer</button>
+        <button id="btnAngleRight" title="Naslednja smer">smer ▶</button>
+      </div>
+      <div class="field navRow">
+        <button id="btnDepthLeft" title="Plitveje">◀ globina</button>
+        <button id="btnDepthRight" title="Globlje">globina ▶</button>
+      </div>
+
+      <div class="field">
+        <label class="fileBtn full">Naloži sliko za to pozicijo
+          <input type="file" id="imageUploadInput" accept="image/*" hidden>
+        </label>
+      </div>
+      <div class="field">
+        <button id="btnAppendDepth" class="full">+ Dodaj naslednjo globino v tej smeri</button>
+      </div>
+      <div class="field">
+        <button id="btnDeleteImage" class="danger full">Izbriši to sliko</button>
+      </div>
+
+      <div class="field">
+        <button id="btnToggleNextMode" class="full">Dodaj "Naprej" marker</button>
+      </div>
+
+      <div class="field">
+        <label>Št. smeri (slotov)</label>
+        <input type="number" id="slotCount" min="4" max="72" step="1" value="24">
+      </div>
+
+      <div class="field">
+        <button id="btnDeleteSet" class="danger full">Izbriši ta set</button>
+      </div>
+
+      <div class="hotspotListHeader">"Naprej" markerji na tej sliki</div>
+      <div id="hotspotList" class="hint small">Ni jih.</div>
+    </aside>
+
+  </main>
+
+  <footer id="statusbar">
+    <span id="statusText">Pripravljeno.</span>
+  </footer>
+
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

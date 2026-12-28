@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pano Viewer</title>
+<link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <div class="brand">Pano Viewer</div>
+    <label class="fileBtn">Naloži projekt (JSON)
+      <input type="file" id="importInput" accept="application/json" hidden>
+    </label>
+  </header>
+
+  <main id="gallery" class="view active">
+    <div id="galleryGrid"></div>
+    <div id="galleryEmpty" class="hint">Naloži pano-project.json (iz editorja), da vidiš sobe.</div>
+  </main>
+
+  <main id="viewer" class="view">
+    <button id="btnClose" class="overlayBtn close">&times;</button>
+    <div id="stage">
+      <img id="stageImg" alt="">
+      <button id="btnPrev" class="overlayBtn rotate left">&#8249;</button>
+      <button id="btnNext" class="overlayBtn rotate right">&#8250;</button>
+      <button id="btnForward" class="overlayBtn forward hidden">&#8593; Naprej</button>
+    </div>
+    <div id="caption"></div>
+  </main>
+
+</div>
+
+<script src="viewer.js"></script>
+</body>
+</html>
