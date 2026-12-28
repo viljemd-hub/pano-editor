@@ -181,24 +181,42 @@
     return { left: cr.left + ox, top: cr.top + oy, width: w, height: h, containerLeft: cr.left, containerTop: cr.top };
   }
 
+  // Crossfade is done as fade-out then fade-in (one <img>, not two stacked
+  // ones) - simple, and plenty for a still-photo panorama. FADE_MS must
+  // match the CSS transition duration on #stageImg/#hotspotLayer.
+  const FADE_MS = 220;
+
   function renderStage() {
     const set = getSet(currentSetId);
     const slot = set.slots[currentSlotIndex];
-    hotspotLayer.innerHTML = "";
     caption.textContent = `${set.name} \u2014 ${slot.angle}\u00b0`;
 
     if (!slot.image) {
+      hotspotLayer.innerHTML = "";
       stageImg.classList.add("hidden");
+      stageEl.classList.remove("fading");
       return;
     }
-    stageImg.classList.remove("hidden");
 
-    // Assign the load handler before swapping .src: right after reassigning
-    // .src, .complete can still read true from the PREVIOUS image for a
-    // moment in some browsers, which would draw hotspots against stale
-    // (or zeroed) natural dimensions if checked the other way round.
-    stageImg.onload = () => drawHotspots(slot.image.nextHotspots);
-    stageImg.src = slot.image.src;
+    const swapIn = () => {
+      hotspotLayer.innerHTML = "";
+      // Assign the load handler before swapping .src: right after
+      // reassigning .src, .complete can still read true from the PREVIOUS
+      // image for a moment in some browsers, which would draw hotspots
+      // against stale (or zeroed) natural dimensions if checked the other
+      // way round.
+      stageImg.onload = () => {
+        drawHotspots(slot.image.nextHotspots);
+        requestAnimationFrame(() => stageEl.classList.remove("fading"));
+      };
+      stageImg.classList.remove("hidden");
+      stageImg.src = slot.image.src;
+    };
+
+    const wasHidden = stageImg.classList.contains("hidden");
+    stageEl.classList.add("fading");
+    if (wasHidden) swapIn(); // nothing on screen yet - just fade the new photo in
+    else setTimeout(swapIn, FADE_MS); // let the current photo fade out first
 
     preloadNeighbors(set, currentSlotIndex);
   }
