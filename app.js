@@ -381,6 +381,31 @@
     return set.slots.filter((o, oi) => hasRealImage(o) && !claimed.has(oi)).map(o => o.angle);
   }
 
+  // Shrink the ring to exactly as many slots as are actually populated,
+  // re-spacing them evenly (in their existing angular order) instead of
+  // asking the user to guess a target count — no risk of orphaning images
+  // since it never asks for fewer slots than are in use.
+  function compactToUsedSlots(set) {
+    const used = set.slots.filter(hasRealImage);
+    if (!used.length) { setStatus("Ni \u0161e nobene nalo\u017eene slike za strnitev."); return; }
+    const oldCount = set.slotCount;
+    const currentStop = set.slots[state.currentSlotIndex];
+    const sorted = used.slice().sort((a, b) => a.angle - b.angle);
+    const k = sorted.length;
+    const fresh = [];
+    let newCurrentIndex = 0;
+    sorted.forEach((stop, i) => {
+      const angle = Math.round((i * 360) / k);
+      fresh.push({ angle, images: stop.images });
+      if (stop === currentStop) newCurrentIndex = i;
+    });
+    set.slotCount = k;
+    set.slots = fresh;
+    state.currentSlotIndex = newCurrentIndex;
+    state.currentImageIndex = Math.min(state.currentImageIndex, Math.max(0, fresh[newCurrentIndex].images.length - 1));
+    setStatus(`Trak strnjen na ${k} smeri (od prej ${oldCount}).`);
+  }
+
   function nearestSlotIndexByAngle(set, angle) {
     const step = 360 / set.slotCount;
     let best = 0, bestDiff = Infinity;
@@ -872,6 +897,16 @@
     }
     resizeSlots(set, n);
     slotCountInput.value = n;
+    renderSidePanel();
+    renderStage();
+  });
+
+  document.getElementById("btnCompactSlots").addEventListener("click", () => {
+    const set = getCurrentSet();
+    if (!set) return;
+    compactToUsedSlots(set);
+    slotCountInput.value = set.slotCount;
+    renderSetsBar();
     renderSidePanel();
     renderStage();
   });
