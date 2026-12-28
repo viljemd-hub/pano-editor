@@ -932,8 +932,37 @@
 
   // ---------- Export / Import ----------
 
-  document.getElementById("btnExport").addEventListener("click", () => {
+  // In folder mode slot.image.src is a blob: URL - valid only in this tab,
+  // for this page load. Exporting it as-is would silently produce a JSON
+  // file whose images are already dead by the time anyone re-opens it
+  // (confirmed: that's exactly what happened testing this against viewer.js
+  // import). Resolve every blob: URL to a real embedded data URL first.
+  async function blobUrlToDataUrl(blobUrl) {
+    const res = await fetch(blobUrl);
+    const blob = await res.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function buildExportPayload() {
     const payload = serializeProject();
+    for (const set of payload.sets) {
+      for (const slot of set.slots) {
+        if (slot.image && slot.image.src && slot.image.src.startsWith("blob:")) {
+          slot.image.src = await blobUrlToDataUrl(slot.image.src);
+        }
+      }
+    }
+    return payload;
+  }
+
+  document.getElementById("btnExport").addEventListener("click", async () => {
+    setStatus("Pripravljam izvoz \u2026");
+    const payload = await buildExportPayload();
     const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
