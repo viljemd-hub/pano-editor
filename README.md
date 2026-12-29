@@ -94,3 +94,22 @@ Then open `http://localhost:8743/` for the editor, or
   no dependencies).
 - `viewer.html`, `viewer.js`, `viewer.css` — the viewer (plain JS, no build
   step, no dependencies; intentionally not sharing code with the editor).
+
+## Part of the CM Ecosystem
+
+Pano Editor is a standalone, independent tool — no account, no dependency on
+anything else here — but it's also a contribution to the **CM Ecosystem**, a
+set of free/open-source tools originally built for running [Apartma
+Matevž](https://apartmamatevz.si), a short-term rental, and released publicly
+for other hosts to use:
+
+- **[CM Free](https://github.com/viljemd-hub/channel-manager)** — a free,
+  self-hosted booking/reservation manager for small STR owners ([live
+  demo](http://cmfree.duckdns.org/app/)).
+- **[CM Relay](https://github.com/viljemd-hub/cm-relay-repo)** — OTA channel
+  management (Booking.com, Airbnb, …) for CM installations and other PMS/CM
+  software, via [cmrelay.eu](https://cmrelay.eu).
+
+Pano Editor doesn't need either of these — it works on its own for any
+website — but if you're a short-term rental host already looking at ways to
+present your place better, the rest of the ecosystem may be worth a look too.
