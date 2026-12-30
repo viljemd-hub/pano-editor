@@ -108,6 +108,13 @@ Then open `http://localhost:8743/` for the editor, or
 - `viewer.html`, `viewer.js`, `viewer.css` — the viewer (plain JS, no build
   step, no dependencies; intentionally not sharing code with the editor).
 
+## Getting help from an AI agent
+
+If you're using an AI coding or browser agent (Claude, ChatGPT, Cursor, …) to
+install this or to get a working viewer link, point it at
+**[AGENTS.md](AGENTS.md)** — it has the exact steps, including how to read the
+generated link straight out of the editor's "Ogled" field.
+
 ## Part of the CM Ecosystem
 
 Pano Editor is a standalone, independent tool — no account, no dependency on
