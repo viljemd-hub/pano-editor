@@ -190,6 +190,28 @@
       folderStatusEl.textContent = "Mapa: ni izbrana (slike v JSON)";
       btnPickFolder.textContent = "Izberi/ustvari mapo";
     }
+    updateViewerLink();
+  }
+
+  // Once the project folder is saved, the editor knows the folder's name
+  // (though not its final web path - the File System Access API never
+  // exposes that). Guessing "same folder name, next to viewer.html" covers
+  // the common case; the field stays editable for anything else, and stops
+  // being auto-filled as soon as the user touches it.
+  function updateViewerLink() {
+    const row = document.getElementById("viewerLinkRow");
+    const input = document.getElementById("viewerLinkInput");
+    const openLink = document.getElementById("viewerLinkOpen");
+    if (!row || !input || !openLink) return;
+    if (folderMode && rootDirHandle) {
+      row.classList.remove("hidden");
+      if (!input.dataset.userEdited) {
+        input.value = `${rootDirHandle.name}/`;
+      }
+      openLink.href = `viewer.html?dir=${encodeURIComponent(input.value)}`;
+    } else {
+      row.classList.add("hidden");
+    }
   }
 
   async function pickFolder() {
@@ -838,6 +860,21 @@
 
   document.getElementById("btnAddSet").addEventListener("click", () => addSet());
   document.getElementById("btnDeleteSet").addEventListener("click", deleteCurrentSet);
+
+  document.getElementById("viewerLinkInput").addEventListener("input", (e) => {
+    e.target.dataset.userEdited = "1";
+    document.getElementById("viewerLinkOpen").href = `viewer.html?dir=${encodeURIComponent(e.target.value)}`;
+  });
+  document.getElementById("btnCopyViewerLink").addEventListener("click", async () => {
+    const value = document.getElementById("viewerLinkInput").value;
+    const url = new URL(`viewer.html?dir=${encodeURIComponent(value)}`, location.href).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatus("Povezava do ogleda kopirana v odložišče.");
+    } catch (err) {
+      setStatus("Kopiranje ni uspelo - povezava: " + url);
+    }
+  });
 
   document.getElementById("btnPickFolder").addEventListener("click", async () => {
     if (pendingPermissionHandle) {
