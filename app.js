@@ -35,6 +35,9 @@
   let pendingPermissionHandle = null;
   let folderMode = false;
   let folderSaveTimer = null;
+  // Set only when a project JSON was opened via showOpenFilePicker (not the
+  // plain <input type=file> fallback, which never exposes a writable handle).
+  let jsonFileHandle = null;
 
   const IDB_NAME = "pano-editor-fs";
   const IDB_STORE = "handles";
@@ -190,6 +193,10 @@
       folderStatusEl.textContent = "Mapa: ni izbrana (slike v JSON)";
       btnPickFolder.textContent = "Izberi/ustvari mapo";
     }
+    // Folder mode takes over persistence entirely, so a JSON file handle
+    // from an earlier import no longer applies once a folder is connected.
+    if (folderMode) jsonFileHandle = null;
+    updateJsonFileStatus();
     updateViewerLink();
   }
 
@@ -1079,6 +1086,17 @@
     setStatus(`Export: ${state.sets.length} setov.`);
   });
 
+  function updateJsonFileStatus() {
+    const btn = document.getElementById("btnSaveJson");
+    if (!btn) return;
+    if (!folderMode && jsonFileHandle) {
+      btn.classList.remove("hidden");
+      btn.textContent = `Shrani (${jsonFileHandle.name})`;
+    } else {
+      btn.classList.add("hidden");
+    }
+  }
+
   document.getElementById("importInput").addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -1086,8 +1104,10 @@
     reader.onload = () => {
       try {
         const data = JSON.parse(reader.result);
+        jsonFileHandle = null;
         loadProject(data);
         renderAll();
+        updateJsonFileStatus();
         setStatus(`Import: ${state.sets.length} setov.`);
       } catch (err) {
         setStatus("Napaka pri uvozu: " + err.message);
@@ -1095,6 +1115,50 @@
     };
     reader.readAsText(file);
     e.target.value = "";
+  });
+
+  // Where supported, open the JSON through the File System Access API
+  // instead of the plain <input type=file> picker, so the handle it returns
+  // can later be written straight back to by "Shrani" - same file, same
+  // place, no save-as dialog. Browsers without the API (e.g. Firefox,
+  // Safari) fall through to the hidden input above, where "Shrani" stays
+  // unavailable and Export remains the only way out.
+  if (window.showOpenFilePicker) {
+    document.getElementById("importJsonLabel").addEventListener("click", async (e) => {
+      e.preventDefault();
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          types: [{ description: "Pano Editor projekt (JSON)", accept: { "application/json": [".json"] } }],
+        });
+        const file = await handle.getFile();
+        const data = JSON.parse(await file.text());
+        jsonFileHandle = handle;
+        loadProject(data);
+        renderAll();
+        updateJsonFileStatus();
+        setStatus(`Import: ${state.sets.length} setov iz "${handle.name}".`);
+      } catch (err) {
+        if (err.name !== "AbortError") setStatus("Napaka pri uvozu: " + err.message);
+      }
+    });
+  }
+
+  document.getElementById("btnSaveJson").addEventListener("click", async () => {
+    if (!jsonFileHandle) return;
+    try {
+      if (!(await verifyPermission(jsonFileHandle, "readwrite"))) {
+        setStatus("Dostop za pisanje v datoteko ni dovoljen.");
+        return;
+      }
+      setStatus("Shranjujem \u2026");
+      const payload = await buildExportPayload();
+      const writable = await jsonFileHandle.createWritable();
+      await writable.write(JSON.stringify(payload));
+      await writable.close();
+      setStatus(`Shranjeno v "${jsonFileHandle.name}".`);
+    } catch (err) {
+      setStatus("Napaka pri shranjevanju: " + err.message);
+    }
   });
 
   // ---------- Init ----------
