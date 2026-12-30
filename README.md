@@ -1,5 +1,7 @@
 # Pano Editor
 
+> [See it in action / project page →](https://apartmamatevz.si/pano-editor/)
+
 A small, dependency-free, standalone photo-navigator **editor + viewer**. A lighter
 alternative to full 360° panorama tours: instead of stitched panoramas, it works
 with discrete flat photos arranged around a viewpoint ("sets"), navigated by
