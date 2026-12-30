@@ -47,12 +47,13 @@ Two companion apps, sharing one project format:
 
 ## Sharing a link to the viewer
 
-Once a project folder is connected, the editor's header shows an **"Ogled"**
-(preview) field with a guessed viewer URL — `<folder-name>/`, assuming the
-project folder sits next to `viewer.html` on your site; edit the field if your
-layout differs. **"Kopiraj povezavo"** copies the full link, **"Odpri"** opens
-it directly — handy for handing the right link to someone less comfortable
-with the setup themselves, including an AI agent asked to help install it.
+Once a project folder is connected (Chromium/Edge only, see **Storage**
+below), the editor's header shows an **"Ogled"** (preview) field with a
+guessed viewer URL — `<folder-name>/`, assuming the project folder sits next
+to `viewer.html` on your site; edit the field if your layout differs.
+**"Kopiraj povezavo"** copies the full link, **"Odpri"** opens it directly —
+handy for handing the right link to someone less comfortable with the setup
+themselves, including an AI agent asked to help install it.
 
 ## Browsing a tour (viewer)
 
