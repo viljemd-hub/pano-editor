@@ -45,6 +45,15 @@ Two companion apps, sharing one project format:
 5. Export the project, or — in Chromium browsers — work directly against a
    project folder on disk (see **Storage** below).
 
+## Sharing a link to the viewer
+
+Once a project folder is connected, the editor's header shows an **"Ogled"**
+(preview) field with a guessed viewer URL — `<folder-name>/`, assuming the
+project folder sits next to `viewer.html` on your site; edit the field if your
+layout differs. **"Kopiraj povezavo"** copies the full link, **"Odpri"** opens
+it directly — handy for handing the right link to someone less comfortable
+with the setup themselves, including an AI agent asked to help install it.
+
 ## Browsing a tour (viewer)
 
 Open `viewer.html?dir=path/to/project` (the production path: loads a folder
@@ -75,7 +84,10 @@ Two interchangeable storage modes in the editor:
 
 Export/Import JSON (the same base64-embedded format) is always available
 regardless of mode, for backups, moving a project between machines, or quick
-previews in the viewer's test-import button.
+previews in the viewer's test-import button. In Chromium browsers, Import JSON
+opens through the File System Access API and keeps the picked file's handle;
+a **"Shrani"** (save) button then appears to write changes straight back to
+that same file — same name, same location, no save-as dialog each time.
 
 ## Running locally
 
