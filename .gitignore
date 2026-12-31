@@ -1,4 +1,5 @@
 pano-project/
+pano-project_*.json
 3d_slike/
 *.local.json
 .DS_Store
