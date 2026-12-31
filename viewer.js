@@ -26,6 +26,12 @@
   // that's the one click/hotspot math measures against.
   let frontImg = document.getElementById("stageImgA");
   let backImg = document.getElementById("stageImgB");
+  // Bumped on every renderStage() call; an in-flight image's onload checks
+  // this before touching classList, so a fast second tap (before the first
+  // photo finishes loading) can't have its *stale* onload fire later and
+  // fight the newer transition's state - which otherwise can leave both
+  // layers without "visible", showing the stage's black background through.
+  let renderToken = 0;
   let pendingHideTimer = null;
   const caption = document.getElementById("caption");
   const importInput = document.getElementById("importInput");
@@ -196,6 +202,7 @@
     caption.textContent = `${set.name} \u2014 ${slot.angle}\u00b0`;
 
     clearTimeout(pendingHideTimer);
+    const token = ++renderToken;
 
     if (!slot.image) {
       hotspotLayer.innerHTML = "";
@@ -220,6 +227,7 @@
     // against stale (or zeroed) natural dimensions if checked the other
     // way round.
     incoming.onload = () => {
+      if (token !== renderToken) return; // superseded by a later navigation - don't fight its state
       hotspotLayer.innerHTML = "";
       drawHotspots(slot.image.nextHotspots, incoming);
       hotspotLayer.classList.add("visible");
