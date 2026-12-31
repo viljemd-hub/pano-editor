@@ -228,6 +228,24 @@
     }
     try {
       const handle = await window.showDirectoryPicker({ mode: "readwrite" });
+
+      // A folder with other files in it but no project.json is probably the
+      // wrong pick (e.g. a set's own image subfolder instead of the project
+      // root) - silently treating it as "new empty project" has previously
+      // left half-migrated projects behind. Ask first.
+      const hasProjectFile = await handle.getFileHandle("project.json").then(() => true, () => false);
+      if (!hasProjectFile) {
+        let hasOtherEntries = false;
+        for await (const _ of handle.values()) { hasOtherEntries = true; break; }
+        if (hasOtherEntries) {
+          const proceed = confirm(
+            `Mapa "${handle.name}" že vsebuje datoteke, a ne project.json - ne izgleda kot prazna/nova projektna mapa.\n\n` +
+            `V redu, da tu ustvarim nov projekt? Če si želel povezati obstoječi projekt, prekliči in izberi njegovo glavno (korensko) mapo.`
+          );
+          if (!proceed) { setStatus("Izbira mape preklicana."); return; }
+        }
+      }
+
       await idbSet("rootDir", handle);
       rootDirHandle = handle;
       pendingPermissionHandle = null;
@@ -240,7 +258,19 @@
       } else {
         if (state.sets.some(s => s.slots.some(sl => sl.image))) {
           setStatus("Prena\u0161am obstoje\u010de slike v mapo \u2026");
-          await migrateInMemoryImagesToFolder();
+          try {
+            await migrateInMemoryImagesToFolder();
+          } catch (err) {
+            // Don't leave the editor silently "connected" to a folder that
+            // only got some (or none) of its images actually written - every
+            // save from here on would write a project.json/meta.json
+            // referencing images that were never migrated.
+            folderMode = false;
+            rootDirHandle = null;
+            updateFolderStatus();
+            setStatus(`Prenos slik v mapo ni uspel (${err.message}) \u2014 mapa NI povezana, projekt ostaja v JSON na\u010dinu (ni\u010d ni izgubljeno). Poskusi znova ali izberi drugo mapo.`);
+            return;
+          }
         } else if (!state.sets.length) {
           addSet("Set 1");
         }
