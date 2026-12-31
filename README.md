@@ -92,6 +92,25 @@ opens through the File System Access API and keeps the picked file's handle;
 a **"Shrani"** (save) button then appears to write changes straight back to
 that same file — same name, same location, no save-as dialog each time.
 
+## Deploying a project folder to your website
+
+`deploy_pano.py` automates the "resize photos for the web, then upload" step
+for a project folder: it builds a compressed copy (longest side resized,
+JPEG re-encoded, EXIF rotation baked in correctly) in a temp directory, rsyncs
+*that copy* to a remote path over SSH, and fixes the remote files' group/
+permissions — all without ever touching your original project folder.
+
+```bash
+python3 deploy_pano.py ./my-project user@yourhost.example:/var/www/html/pano/
+```
+
+Options: `--max-size` (default 1800px), `--quality` (default 82, JPEG),
+`--group` (default `www-data`, the group the deployed files get `chgrp`'d to),
+`--dry-run` (build the compressed copy locally and stop, without deploying —
+useful to sanity-check file sizes first). Requires Pillow (`pip install
+pillow`) locally and SSH access to the destination; the remote path just
+needs to be a folder a web server can read.
+
 ## Running locally
 
 Any static file server works, e.g.:
