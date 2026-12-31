@@ -238,13 +238,22 @@
   function drawHotspots(hotspots, img) {
     const rect = getPhotoRect(img);
     for (const h of hotspots) {
-      if (!h.targetSetId || !getSet(h.targetSetId)) continue;
+      if (!h.targetProject && (!h.targetSetId || !getSet(h.targetSetId))) continue;
       const dot = document.createElement("div");
       dot.className = "hotspotDot";
       dot.style.left = (rect.left - rect.containerLeft + h.x * rect.width) + "px";
       dot.style.top = (rect.top - rect.containerTop + h.y * rect.height) + "px";
       hotspotLayer.appendChild(dot);
     }
+  }
+
+  // Leaving this project entirely (a "Naprej" marker targeting a different
+  // project by key, e.g. a different apartment unit) is outside what this
+  // generic viewer can resolve on its own - it only ever loads one project.
+  // Dispatch an event and let the embedding page (which knows its own URL
+  // scheme) decide what "project X" means; do nothing if nobody's listening.
+  function goToExternalProject(key) {
+    document.dispatchEvent(new CustomEvent("panoProjectLink", { detail: { targetProject: key }, bubbles: true, cancelable: true }));
   }
 
   function preloadNeighbors(set, idx) {
@@ -279,6 +288,10 @@
       const hx = rect.left + h.x * rect.width, hy = rect.top + h.y * rect.height;
       return Math.hypot(hx - e.clientX, hy - e.clientY) <= HOTSPOT_HIT_RADIUS_PX;
     });
+    if (hit && hit.targetProject) {
+      goToExternalProject(hit.targetProject);
+      return;
+    }
     if (hit && hit.targetSetId && getSet(hit.targetSetId)) {
       openSet(hit.targetSetId);
       return;

@@ -110,7 +110,7 @@
           angle: slot.angle,
           image: slot.image ? {
             file: slot.image.fileName,
-            nextHotspots: slot.image.nextHotspots.map(h => ({ x: h.x, y: h.y, targetSetId: h.targetSetId })),
+            nextHotspots: slot.image.nextHotspots.map(h => ({ x: h.x, y: h.y, targetSetId: h.targetSetId, targetProject: h.targetProject || null })),
           } : null,
         })),
       };
@@ -563,7 +563,7 @@
           angle: slot.angle,
           image: slot.image ? {
             src: slot.image.src,
-            nextHotspots: slot.image.nextHotspots.map(h => ({ x: h.x, y: h.y, targetSetId: h.targetSetId })),
+            nextHotspots: slot.image.nextHotspots.map(h => ({ x: h.x, y: h.y, targetSetId: h.targetSetId, targetProject: h.targetProject || null })),
           } : null,
         })),
       })),
@@ -677,11 +677,38 @@
         if (h.targetSetId === s.id) opt.selected = true;
         select.appendChild(opt);
       }
+      const externalOpt = document.createElement("option");
+      externalOpt.value = "__external__";
+      externalOpt.textContent = "\u2192 drug projekt \u2026";
+      if (h.targetProject) externalOpt.selected = true;
+      select.appendChild(externalOpt);
+
+      const externalInput = document.createElement("input");
+      externalInput.type = "text";
+      externalInput.size = 10;
+      externalInput.placeholder = "klju\u010d projekta";
+      externalInput.value = h.targetProject || "";
+      externalInput.classList.toggle("hidden", !h.targetProject);
+      externalInput.title = "Isti klju\u010d, kot ga tvoja stran uporablja v ?set=... (npr. A1, property)";
+      externalInput.addEventListener("input", () => {
+        h.targetProject = externalInput.value.trim() || null;
+        renderStage();
+      });
+
       select.addEventListener("change", () => {
-        h.targetSetId = select.value ? parseInt(select.value) : null;
+        if (select.value === "__external__") {
+          h.targetSetId = null;
+          externalInput.classList.remove("hidden");
+          externalInput.focus();
+        } else {
+          h.targetProject = null;
+          externalInput.classList.add("hidden");
+          h.targetSetId = select.value ? parseInt(select.value) : null;
+        }
         renderStage();
       });
       row.appendChild(select);
+      row.appendChild(externalInput);
 
       const del = document.createElement("button");
       del.textContent = "\u2715";
@@ -719,8 +746,13 @@
         dot.style.left = (rect.left - rect.containerLeft + h.x * rect.width) + "px";
         dot.style.top = (rect.top - rect.containerTop + h.y * rect.height) + "px";
         const targetSet = state.sets.find(s => s.id === h.targetSetId);
-        dot.title = targetSet ? `Naprej \u2192 ${targetSet.name}` : "Naprej (ni izbran cilj)";
-        if (!targetSet) dot.style.background = "#ff9d3b";
+        if (h.targetProject) {
+          dot.title = `Naprej \u2192 projekt "${h.targetProject}"`;
+          dot.style.background = "#5bc8ff";
+        } else {
+          dot.title = targetSet ? `Naprej \u2192 ${targetSet.name}` : "Naprej (ni izbran cilj)";
+          if (!targetSet) dot.style.background = "#ff9d3b";
+        }
         hotspotLayer.appendChild(dot);
       }
     };
@@ -1088,7 +1120,7 @@
         renderStage();
         setStatus("\"Naprej\" marker odstranjen.");
       } else {
-        img.nextHotspots.push({ x: relX, y: relY, targetSetId: null });
+        img.nextHotspots.push({ x: relX, y: relY, targetSetId: null, targetProject: null });
         renderSidePanel();
         renderStage();
         setStatus("Dodan \"Naprej\" marker \u2014 izberi cilj v stranski plo\u0161\u010di.");
@@ -1098,6 +1130,10 @@
 
     const hitIdx = findHotspotIndexNear(img.nextHotspots, rect, e.clientX, e.clientY);
     const hit = hitIdx >= 0 ? img.nextHotspots[hitIdx] : null;
+    if (hit && hit.targetProject) {
+      setStatus(`Prehod \u2192 zunanji projekt "${hit.targetProject}" (na voljo v viewerju, ne v editorju).`);
+      return;
+    }
     const targetSet = hit && state.sets.find(s => s.id === hit.targetSetId);
     if (targetSet) {
       selectSet(targetSet.id);
