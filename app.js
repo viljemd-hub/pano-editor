@@ -884,25 +884,30 @@
   });
 
   // deploy_pano.py command builder - purely local convenience, no execution:
-  // the two fields persist per-browser so you don't have to retype your own
-  // local project path / remote destination every session.
+  // the three fields persist per-browser so you don't have to retype the
+  // script's own path / your local project path / remote destination every
+  // session, and so the command works from any terminal directory.
+  const deployScriptInput = document.getElementById("deployScriptInput");
   const deploySrcInput = document.getElementById("deploySrcInput");
   const deployDestInput = document.getElementById("deployDestInput");
+  deployScriptInput.value = localStorage.getItem("panoDeployScript") || "";
   deploySrcInput.value = localStorage.getItem("panoDeploySrc") || "";
   deployDestInput.value = localStorage.getItem("panoDeployDest") || "";
+  deployScriptInput.addEventListener("input", () => localStorage.setItem("panoDeployScript", deployScriptInput.value));
   deploySrcInput.addEventListener("input", () => localStorage.setItem("panoDeploySrc", deploySrcInput.value));
   deployDestInput.addEventListener("input", () => localStorage.setItem("panoDeployDest", deployDestInput.value));
 
   document.getElementById("btnShowDeployCmd").addEventListener("click", () => {
+    const script = deployScriptInput.value.trim() || "deploy_pano.py";
     const src = deploySrcInput.value.trim();
     const dest = deployDestInput.value.trim();
     const row = document.getElementById("deployCmdRow");
     const textEl = document.getElementById("deployCmdText");
     if (!src || !dest) {
-      setStatus("Vpiši najprej obe polji: pot do projektne mape in cilj (uporabnik@strežnik:/pot/).");
+      setStatus("Vpiši najprej pot do projektne mape in cilj (uporabnik@strežnik:/pot/).");
       return;
     }
-    textEl.textContent = `python3 deploy_pano.py ${src} ${dest}`;
+    textEl.textContent = `python3 ${script} ${src} ${dest}`;
     row.classList.remove("hidden");
   });
   document.getElementById("btnCopyDeployCmd").addEventListener("click", async () => {
