@@ -27,9 +27,21 @@ Two companion apps, sharing one project format:
   and which side you clicked decides the direction. A small dead zone at the
   center ignores near-center clicks.
 - **"Next" hotspots** are manually placed points on a photo (e.g. a doorway)
-  with a manually chosen target **set** — the explicit way to link one
-  viewpoint to a different one (e.g. walking from the living room into the
-  kitchen). Unlimited hotspots per photo, each can target a different set.
+  with a manually chosen target — the explicit way to link one viewpoint to
+  another. Unlimited hotspots per photo, each can target a different place.
+  A target is either:
+  - a **set** within the same project (walking from the living room into the
+    kitchen), or
+  - a **different project**, by an arbitrary text key you choose (e.g. a
+    different apartment's own tour). The viewer can't resolve this on its own
+    — it only ever loads one project at a time — so it dispatches a
+    `panoProjectLink` `CustomEvent` (`detail: { targetProject }`) on
+    `document` and stops there; the page embedding the viewer listens for it
+    and decides what that key means (typically: navigate to its own URL for
+    that project, the same way it already picks which project to load in the
+    first place — see **Deploying multiple projects** below). Nothing happens
+    if no one's listening, so a standalone viewer with no such page logic
+    just ignores these markers.
 - **Entry direction (0°)** — any slot in a set can be marked as the one shown
   first when a visitor opens that set.
 
@@ -66,6 +78,15 @@ without a deployed folder — a quick way to preview a project without setting
 up hosting. *(The test-import button is meant to be hidden before a public
 launch; it's left in during the testing period.)*
 
+### Deploying multiple projects (e.g. one per apartment)
+
+Nothing special is needed for this - `viewer.html?dir=` is already generic, so
+each project just gets its own folder and its own `deploy_pano.py` destination
+(see above). A "project key" for a cross-project hotspot is just whatever
+string your own page's URL scheme already uses to pick which `?dir=` to load
+(a route, an id, a query param) - the hotspot doesn't need to know the real
+path, only the page wiring the viewer does, same as any other internal link
+on your site.
 The viewer shows a gallery of sets to choose from, then the chosen set's
 panorama view: click the photo to step between directions, click a "Next"
 hotspot dot to jump to a linked set, or use the on-screen arrows / arrow keys.
