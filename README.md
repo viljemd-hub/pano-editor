@@ -111,6 +111,13 @@ useful to sanity-check file sizes first). Requires Pillow (`pip install
 pillow`) locally and SSH access to the destination; the remote path just
 needs to be a folder a web server can read.
 
+The editor's header has a matching **"Pošlji na domačo stran"** ("send to the
+homepage") helper: fill in your local project path and remote destination
+once (remembered per-browser via `localStorage`, never sent anywhere) and it
+builds the exact `deploy_pano.py` command above, ready to copy into a
+terminal. The browser itself can't run SSH/rsync, so this only assembles the
+command — it doesn't execute it.
+
 ## Running locally
 
 Any static file server works, e.g.:

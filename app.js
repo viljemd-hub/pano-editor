@@ -883,6 +883,38 @@
     }
   });
 
+  // deploy_pano.py command builder - purely local convenience, no execution:
+  // the two fields persist per-browser so you don't have to retype your own
+  // local project path / remote destination every session.
+  const deploySrcInput = document.getElementById("deploySrcInput");
+  const deployDestInput = document.getElementById("deployDestInput");
+  deploySrcInput.value = localStorage.getItem("panoDeploySrc") || "";
+  deployDestInput.value = localStorage.getItem("panoDeployDest") || "";
+  deploySrcInput.addEventListener("input", () => localStorage.setItem("panoDeploySrc", deploySrcInput.value));
+  deployDestInput.addEventListener("input", () => localStorage.setItem("panoDeployDest", deployDestInput.value));
+
+  document.getElementById("btnShowDeployCmd").addEventListener("click", () => {
+    const src = deploySrcInput.value.trim();
+    const dest = deployDestInput.value.trim();
+    const row = document.getElementById("deployCmdRow");
+    const textEl = document.getElementById("deployCmdText");
+    if (!src || !dest) {
+      setStatus("Vpiši najprej obe polji: pot do projektne mape in cilj (uporabnik@strežnik:/pot/).");
+      return;
+    }
+    textEl.textContent = `python3 deploy_pano.py ${src} ${dest}`;
+    row.classList.remove("hidden");
+  });
+  document.getElementById("btnCopyDeployCmd").addEventListener("click", async () => {
+    const cmd = document.getElementById("deployCmdText").textContent;
+    try {
+      await navigator.clipboard.writeText(cmd);
+      setStatus("Ukaz kopiran v odložišče - prilepi ga v terminal na GN7.");
+    } catch (err) {
+      setStatus("Kopiranje ni uspelo - ukaz: " + cmd);
+    }
+  });
+
   document.getElementById("btnPickFolder").addEventListener("click", async () => {
     if (pendingPermissionHandle) {
       const handle = pendingPermissionHandle;

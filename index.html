@@ -26,8 +26,18 @@
         <button id="btnCopyViewerLink" title="Kopiraj povezavo do ogleda">Kopiraj povezavo</button>
         <a id="viewerLinkOpen" href="viewer.html" target="_blank" rel="noopener">Odpri</a>
       </span>
+      <span id="deployRow" class="hint small" title="Prikaže pripravljen deploy_pano.py ukaz za kopiranje v terminal - ne izvede ničesar samo">
+        Pošlji:
+        <input type="text" id="deploySrcInput" size="14" placeholder="pot do mape projekta">
+        <input type="text" id="deployDestInput" size="22" placeholder="uporabnik@strežnik:/pot/">
+        <button id="btnShowDeployCmd" title="Pokaži ukaz za pošiljanje na strežnik">Pošlji na domačo stran</button>
+      </span>
     </div>
   </header>
+  <div id="deployCmdRow" class="hint small hidden">
+    <code id="deployCmdText"></code>
+    <button id="btnCopyDeployCmd" title="Kopiraj ukaz">Kopiraj ukaz</button>
+  </div>
 
   <div id="setsBar">
     <div id="setsBarList"></div>
