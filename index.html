@@ -16,6 +16,17 @@
       <button id="btnPickFolder">Izberi/ustvari mapo</button>
       <button id="btnImportSetFolder">Uvozi set (mapa)</button>
       <button id="btnNewProject" class="danger" title="Počisti urejanje in začni prazen projekt — datotek na disku ne briše, samo prekine povezavo z mapo">Nov prazen projekt</button>
+      <span class="hint small" title="Velikost 'Naprej' markerjev na slikah — velja za cel projekt, v viewerju se na ozkih (telefonskih) zaslonih samodejno rahlo poveča">
+        Velikost markerja: <input type="number" id="hotspotSizeInput" min="10" max="48" style="width:4em">px
+      </span>
+      <span class="hint small" title="Oblika 'Naprej' markerjev — velja za cel projekt">
+        Oblika:
+        <select id="hotspotShapeInput">
+          <option value="arrow">Puščica</option>
+          <option value="dot">Pika</option>
+          <option value="diamond">Romb</option>
+        </select>
+      </span>
       <button id="btnExport">Export JSON</button>
       <button id="btnSaveJson" class="hidden" title="Shrani nazaj v isto JSON datoteko, brez pogovornega okna">Shrani</button>
       <label class="fileBtn" id="importJsonLabel">Import JSON

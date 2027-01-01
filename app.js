@@ -10,6 +10,9 @@
   // at an exact pixel and pointing at a different set entirely; clicking
   // near one jumps straight to its target set instead of stepping.
 
+  const HOTSPOT_SIZE_DEFAULT = 16; // px, matches the size "Naprej" markers always had before this was configurable
+  const HOTSPOT_SHAPE_DEFAULT = "arrow";
+
   const state = {
     sets: [],
     currentSetId: null,
@@ -17,6 +20,8 @@
     nextId: 1,
     nextMode: false,
     moveMode: false,
+    hotspotSize: HOTSPOT_SIZE_DEFAULT,
+    hotspotShape: HOTSPOT_SHAPE_DEFAULT,
   };
 
   let dragSourceSlotIndex = null;
@@ -107,6 +112,8 @@
     if (!folderMode || !rootDirHandle) return;
     const index = {
       version: 4,
+      hotspotSize: state.hotspotSize,
+      hotspotShape: state.hotspotShape,
       sets: state.sets.map(s => ({ id: s.id, name: s.name, slotCount: s.slotCount, dir: `set-${s.id}` })),
     };
     await writeFile(rootDirHandle, "project.json", new Blob([JSON.stringify(index, null, 2)], { type: "application/json" }));
@@ -174,6 +181,8 @@
     state.nextId = maxId + 1;
     state.currentSetId = sets[0] ? sets[0].id : null;
     state.currentSlotIndex = 0;
+    state.hotspotSize = index.hotspotSize || HOTSPOT_SIZE_DEFAULT;
+    state.hotspotShape = index.hotspotShape || HOTSPOT_SHAPE_DEFAULT;
     return true;
   }
 
@@ -381,6 +390,8 @@
   const stageEl = document.getElementById("stage");
   const stageImg = document.getElementById("stageImg");
   const hotspotLayer = document.getElementById("hotspotLayer");
+  const hotspotSizeInput = document.getElementById("hotspotSizeInput");
+  const hotspotShapeInput = document.getElementById("hotspotShapeInput");
   const nextModeBadge = document.getElementById("nextModeBadge");
   const setsBarList = document.getElementById("setsBarList");
   const setNameInput = document.getElementById("setName");
@@ -561,6 +572,8 @@
     renderSetsBar();
     renderSidePanel();
     renderStage();
+    hotspotSizeInput.value = state.hotspotSize;
+    hotspotShapeInput.value = state.hotspotShape;
   }
 
   // ---------- Persistence (localStorage autosave) ----------
@@ -568,6 +581,8 @@
   function serializeProject() {
     return {
       version: 4,
+      hotspotSize: state.hotspotSize,
+      hotspotShape: state.hotspotShape,
       sets: state.sets.map(s => ({
         id: s.id, name: s.name, slotCount: s.slotCount,
         slots: s.slots.map(slot => ({
@@ -582,6 +597,8 @@
   }
 
   function loadProject(data) {
+    state.hotspotSize = data.hotspotSize || HOTSPOT_SIZE_DEFAULT;
+    state.hotspotShape = data.hotspotShape || HOTSPOT_SHAPE_DEFAULT;
     state.sets = (data.sets || []).map(s => ({
       id: s.id, name: s.name, slotCount: s.slotCount,
       slots: s.slots.map(slotRaw => {
@@ -760,6 +777,8 @@
         dot.className = "hotspotDot";
         dot.style.left = (rect.left - rect.containerLeft + h.x * rect.width) + "px";
         dot.style.top = (rect.top - rect.containerTop + h.y * rect.height) + "px";
+        dot.style.width = dot.style.height = state.hotspotSize + "px";
+        dot.classList.add("shape-" + state.hotspotShape);
         const targetSet = state.sets.find(s => s.id === h.targetSetId);
         if (h.targetProject) {
           dot.title = `Naprej \u2192 projekt "${h.targetProject}"`;
@@ -1036,12 +1055,24 @@
     state.currentSetId = null;
     state.currentSlotIndex = 0;
     state.nextId = 1;
+    state.hotspotSize = HOTSPOT_SIZE_DEFAULT;
+    state.hotspotShape = HOTSPOT_SHAPE_DEFAULT;
     updateFolderStatus();
     addSet("Set 1");
     renderAll();
     setStatus("Nov prazen projekt. Naloži prvo sliko, ali poveži/ustvari mapo.");
   }
   document.getElementById("btnNewProject").addEventListener("click", newProject);
+  hotspotSizeInput.addEventListener("input", () => {
+    const n = parseInt(hotspotSizeInput.value, 10);
+    if (!n || n < 10 || n > 48) return;
+    state.hotspotSize = n;
+    renderStage();
+  });
+  hotspotShapeInput.addEventListener("change", () => {
+    state.hotspotShape = hotspotShapeInput.value;
+    renderStage();
+  });
 
   document.getElementById("btnImportSetFolder").addEventListener("click", importSetFolder);
   document.getElementById("btnBulkImportFolder").addEventListener("click", bulkImportPhotoFolder);

@@ -190,16 +190,23 @@ button.armed {
   pointer-events: none;
 }
 
+/* An upward chevron ("^"), not a filled dot - reads as a direction to walk
+   rather than just a location, and the notch at the bottom keeps it from
+   fully blocking the photo underneath. Sized per-element (JS sets
+   width/height inline from the project's own hotspot-size setting); the
+   drop-shadow stands in for an outline, since clip-path shapes can't use a
+   plain CSS border. */
 .hotspotDot {
   position: absolute;
   width: 16px;
   height: 16px;
-  border-radius: 50%;
   background: var(--accent2);
-  border: 2px solid #fff;
+  clip-path: polygon(50% 0%, 100% 100%, 50% 78%, 0% 100%); /* shape-arrow, the default */
   transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 2px rgba(0,0,0,0.4);
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 2.5px rgba(0,0,0,0.6));
 }
+.hotspotDot.shape-dot { clip-path: circle(50% at 50% 50%); }
+.hotspotDot.shape-diamond { clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); }
 
 #centerMark {
   position: absolute;

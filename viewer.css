@@ -121,21 +121,34 @@ html, body {
 
 #hotspotLayer.visible { opacity: 1; }
 
+/* An upward chevron, not a filled dot - see the editor's own .hotspotDot
+   comment (style.css) for why. Width/height come from the project's own
+   hotspot-size setting (JS sets them inline); the glow/pulse still renders
+   as a circle behind the chevron shape (box-shadow ignores clip-path),
+   which reads fine and helps it stand out on a busy photo. The mobile media
+   query below only scales the drawn shape up, never the click hit-radius
+   (HOTSPOT_HIT_RADIUS_PX in viewer.js is a fixed, unrelated constant). */
 .hotspotDot {
   position: absolute;
   width: 16px;
   height: 16px;
-  border-radius: 50%;
   background: var(--accent);
-  border: 2px solid #fff;
+  clip-path: polygon(50% 0%, 100% 100%, 50% 78%, 0% 100%); /* shape-arrow, the default */
+  filter: drop-shadow(0 0 1.5px #fff);
   transform: translate(-50%, -50%);
   box-shadow: 0 0 0 6px rgba(91, 140, 255, 0.25), 0 0 0 2px rgba(0,0,0,0.4);
   animation: pulseDot 2s ease-in-out infinite;
 }
+.hotspotDot.shape-dot { clip-path: circle(50% at 50% 50%); }
+.hotspotDot.shape-diamond { clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); }
 
 @keyframes pulseDot {
   0%, 100% { box-shadow: 0 0 0 6px rgba(91, 140, 255, 0.25), 0 0 0 2px rgba(0,0,0,0.4); }
   50% { box-shadow: 0 0 0 10px rgba(91, 140, 255, 0.08), 0 0 0 2px rgba(0,0,0,0.4); }
+}
+
+@media (max-width: 640px) {
+  .hotspotDot { transform: translate(-50%, -50%) scale(1.4); }
 }
 
 .overlayBtn {

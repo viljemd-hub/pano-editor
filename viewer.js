@@ -8,6 +8,8 @@
   const CENTER_DEADZONE = 0.04;
   const CLICK_STEP_MAX = 3;
   const HOTSPOT_HIT_RADIUS_PX = 13; // fixed screen radius, not normalized - stays an easy target regardless of photo/display size
+  const HOTSPOT_SIZE_DEFAULT = 16; // px, when the project predates this being a saved setting
+  const HOTSPOT_SHAPE_DEFAULT = "arrow";
 
   let project = null; // { sets: [{id, name, slotCount, slots: [{angle, image:{src,nextHotspots}|null}]}] }
   let currentSetId = null;
@@ -70,6 +72,8 @@
 
   function loadFromExportedJson(data) {
     project = {
+      hotspotSize: data.hotspotSize || HOTSPOT_SIZE_DEFAULT,
+      hotspotShape: data.hotspotShape || HOTSPOT_SHAPE_DEFAULT,
       sets: data.sets.map((s) => ({
         id: s.id,
         name: s.name,
@@ -109,7 +113,7 @@
         slots: meta.slots.map((sl) => normalizeFolderSlot(sl, setBase)),
       });
     }
-    project = { sets };
+    project = { sets, hotspotSize: proj.hotspotSize || HOTSPOT_SIZE_DEFAULT, hotspotShape: proj.hotspotShape || HOTSPOT_SHAPE_DEFAULT };
     renderGallery();
   }
 
@@ -251,6 +255,9 @@
       dot.className = "hotspotDot";
       dot.style.left = (rect.left - rect.containerLeft + h.x * rect.width) + "px";
       dot.style.top = (rect.top - rect.containerTop + h.y * rect.height) + "px";
+      const size = (project && project.hotspotSize) || HOTSPOT_SIZE_DEFAULT;
+      dot.style.width = dot.style.height = size + "px";
+      dot.classList.add("shape-" + ((project && project.hotspotShape) || HOTSPOT_SHAPE_DEFAULT));
       hotspotLayer.appendChild(dot);
     }
   }
