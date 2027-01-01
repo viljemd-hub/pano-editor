@@ -734,11 +734,14 @@
     }
   }
 
+  let stageRenderToken = 0;
+
   function renderStage() {
     if (folderMode) scheduleFolderSave(); else saveToLocalStorage();
     const img = getCurrentImage();
     hotspotLayer.innerHTML = "";
     renderAngleFilm();
+    const token = ++stageRenderToken;
 
     if (!img || !img.src) {
       stageImg.classList.add("hidden");
@@ -750,6 +753,7 @@
     stageImg.src = img.src;
 
     const draw = () => {
+      if (token !== stageRenderToken) return; // a later set/slot switch already moved on - don't draw this one's stale hotspots
       const rect = getPhotoRect();
       for (const h of img.nextHotspots) {
         const dot = document.createElement("div");
