@@ -12,39 +12,45 @@
   <header id="topbar">
     <div class="brand">Pano Editor</div>
     <div class="actions">
-      <span id="folderStatus" class="hint small">Mapa: ni izbrana (slike v JSON)</span>
-      <button id="btnPickFolder">Izberi/ustvari mapo</button>
-      <button id="btnImportSetFolder">Uvozi set (mapa)</button>
-      <button id="btnNewProject" class="danger" title="Počisti urejanje in začni prazen projekt — datotek na disku ne briše, samo prekine povezavo z mapo">Nov prazen projekt</button>
-      <span class="hint small" title="Velikost 'Naprej' markerjev na slikah — velja za cel projekt, v viewerju se na ozkih (telefonskih) zaslonih samodejno rahlo poveča">
-        Velikost markerja: <input type="number" id="hotspotSizeInput" min="10" max="48" style="width:4em">px
-      </span>
-      <span class="hint small" title="Oblika 'Naprej' markerjev — velja za cel projekt">
-        Oblika:
-        <select id="hotspotShapeInput">
-          <option value="arrow">Puščica</option>
-          <option value="dot">Pika</option>
-          <option value="diamond">Romb</option>
-        </select>
-      </span>
-      <button id="btnExport">Export JSON</button>
-      <button id="btnSaveJson" class="hidden" title="Shrani nazaj v isto JSON datoteko, brez pogovornega okna">Shrani</button>
-      <label class="fileBtn" id="importJsonLabel">Import JSON
-        <input type="file" id="importInput" accept="application/json" hidden>
-      </label>
-      <span id="viewerLinkRow" class="hint small hidden" title="Pot mape na tvojem spletnem strežniku, glede na mesto viewer.html — po potrebi popravi">
+      <div class="actionGroup">
+        <span id="folderStatus" class="hint small">Mapa: ni izbrana (slike v JSON)</span>
+        <button id="btnPickFolder" class="small">Izberi/ustvari mapo</button>
+        <button id="btnImportSetFolder" class="small">Uvozi set (mapa)</button>
+        <button id="btnNewProject" class="small danger" title="Počisti urejanje in začni prazen projekt — datotek na disku ne briše, samo prekine povezavo z mapo">Nov prazen projekt</button>
+      </div>
+      <div class="actionGroup">
+        <span class="hint small" title="Velikost 'Naprej' markerjev na slikah — velja za cel projekt, v viewerju se na ozkih (telefonskih) zaslonih samodejno rahlo poveča">
+          Velikost: <input type="number" id="hotspotSizeInput" min="10" max="48" style="width:3.5em">px
+        </span>
+        <span class="hint small" title="Oblika 'Naprej' markerjev — velja za cel projekt">
+          Oblika:
+          <select id="hotspotShapeInput">
+            <option value="arrow">Puščica</option>
+            <option value="dot">Pika</option>
+            <option value="diamond">Romb</option>
+          </select>
+        </span>
+      </div>
+      <div class="actionGroup">
+        <button id="btnExport" class="small">Export JSON</button>
+        <button id="btnSaveJson" class="small hidden" title="Shrani nazaj v isto JSON datoteko, brez pogovornega okna">Shrani</button>
+        <label class="fileBtn small" id="importJsonLabel">Import JSON
+          <input type="file" id="importInput" accept="application/json" hidden>
+        </label>
+      </div>
+      <div id="viewerLinkRow" class="actionGroup hint small hidden" title="Pot mape na tvojem spletnem strežniku, glede na mesto viewer.html — po potrebi popravi">
         Ogled:
-        <input type="text" id="viewerLinkInput" size="20">
-        <button id="btnCopyViewerLink" title="Kopiraj povezavo do ogleda">Kopiraj povezavo</button>
+        <input type="text" id="viewerLinkInput" size="16">
+        <button id="btnCopyViewerLink" class="small" title="Kopiraj povezavo do ogleda">Kopiraj povezavo</button>
         <a id="viewerLinkOpen" href="viewer.html" target="_blank" rel="noopener">Odpri</a>
-      </span>
-      <span id="deployRow" class="hint small" title="Prikaže pripravljen deploy_pano.py ukaz za kopiranje v terminal - ne izvede ničesar samo">
+      </div>
+      <div id="deployRow" class="actionGroup hint small" title="Prikaže pripravljen deploy_pano.py ukaz za kopiranje v terminal - ne izvede ničesar samo">
         Pošlji:
-        <input type="text" id="deployScriptInput" size="16" placeholder="pot do deploy_pano.py">
-        <input type="text" id="deploySrcInput" size="14" placeholder="pot do mape projekta">
-        <input type="text" id="deployDestInput" size="22" placeholder="uporabnik@strežnik:/pot/">
-        <button id="btnShowDeployCmd" title="Pokaži ukaz za pošiljanje na strežnik">Pošlji na domačo stran</button>
-      </span>
+        <input type="text" id="deployScriptInput" size="12" placeholder="pot do deploy_pano.py">
+        <input type="text" id="deploySrcInput" size="10" placeholder="pot do mape projekta">
+        <input type="text" id="deployDestInput" size="16" placeholder="uporabnik@strežnik:/pot/">
+        <button id="btnShowDeployCmd" class="small" title="Pokaži ukaz za pošiljanje na strežnik">Pošlji na domačo stran</button>
+      </div>
     </div>
   </header>
   <div id="deployCmdRow" class="hint small hidden">
