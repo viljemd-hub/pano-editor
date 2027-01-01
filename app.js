@@ -68,6 +68,15 @@
       tx.onerror = () => reject(tx.error);
     });
   }
+  async function idbDelete(key) {
+    const db = await idbOpen();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
 
   async function verifyPermission(handle, mode) {
     const opts = { mode };
@@ -1004,6 +1013,31 @@
     }
     await pickFolder();
   });
+
+  // Starts a brand new project in memory: disconnects the current folder
+  // (its files on disk are untouched - this only forgets the editor's own
+  // reference to it) and clears any JSON-mode autosave, so the next load
+  // won't silently reconnect to what you just left.
+  async function newProject() {
+    if (!confirm("Počisti trenutno urejanje in začni prazen projekt?\n\nPovezava s trenutno mapo bo prekinjena (datoteke na disku ostanejo nedotaknjene), shranjevanje v brskalniku (JSON način) pa bo izbrisano.")) {
+      return;
+    }
+    await idbDelete("rootDir");
+    rootDirHandle = null;
+    pendingPermissionHandle = null;
+    folderMode = false;
+    jsonFileHandle = null;
+    localStorage.removeItem(STORAGE_KEY);
+    state.sets = [];
+    state.currentSetId = null;
+    state.currentSlotIndex = 0;
+    state.nextId = 1;
+    updateFolderStatus();
+    addSet("Set 1");
+    renderAll();
+    setStatus("Nov prazen projekt. Naloži prvo sliko, ali poveži/ustvari mapo.");
+  }
+  document.getElementById("btnNewProject").addEventListener("click", newProject);
 
   document.getElementById("btnImportSetFolder").addEventListener("click", importSetFolder);
   document.getElementById("btnBulkImportFolder").addEventListener("click", bulkImportPhotoFolder);
