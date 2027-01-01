@@ -40,9 +40,27 @@
 
   importInput.addEventListener("change", onImport);
   document.getElementById("btnClose").addEventListener("click", showGallery);
-  document.getElementById("btnPrev").addEventListener("click", () => step(-1));
-  document.getElementById("btnNext").addEventListener("click", () => step(1));
+  // Without stopPropagation, this click also bubbles to the stage's own
+  // click-to-navigate handler below, so one tap on these buttons stepped
+  // by several slots instead of one.
+  document.getElementById("btnPrev").addEventListener("click", (e) => { e.stopPropagation(); step(-1); });
+  document.getElementById("btnNext").addEventListener("click", (e) => { e.stopPropagation(); step(1); });
   stageEl.addEventListener("click", onStageClick);
+
+  // Hotspots are positioned in absolute pixels from drawHotspots(); redraw
+  // them after a resize/orientation change so they stay on the doorways
+  // instead of drifting with the old, now-stale rect.
+  let resizeRedrawTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeRedrawTimer);
+    resizeRedrawTimer = setTimeout(() => {
+      const set = getSet(currentSetId);
+      const slot = set && set.slots[currentSlotIndex];
+      if (!slot || !slot.image) return;
+      hotspotLayer.innerHTML = "";
+      drawHotspots(slot.image.nextHotspots, frontImg);
+    }, 200);
+  });
   document.addEventListener("keydown", (e) => {
     if (!viewerView.classList.contains("active")) return;
     if (e.key === "ArrowLeft") step(-1);
