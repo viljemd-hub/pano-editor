@@ -307,6 +307,15 @@
     renderStage();
   }
 
+  // Same distance-from-center -> step-count mapping the click handler below
+  // uses, factored out so the hover indicator always matches what a click
+  // would actually do.
+  function stepSizeForDx(dx) {
+    const maxDx = 0.5;
+    const bandWidth = (maxDx - CENTER_DEADZONE) / CLICK_STEP_MAX;
+    return Math.min(CLICK_STEP_MAX, 1 + Math.floor((Math.abs(dx) - CENTER_DEADZONE) / bandWidth));
+  }
+
   function onStageClick(e) {
     const set = getSet(currentSetId);
     const slot = set.slots[currentSlotIndex];
@@ -332,11 +341,40 @@
 
     const dx = relX - 0.5;
     if (Math.abs(dx) < CENTER_DEADZONE) return;
-    const maxDx = 0.5;
-    const bandWidth = (maxDx - CENTER_DEADZONE) / CLICK_STEP_MAX;
-    const stepSize = Math.min(CLICK_STEP_MAX, 1 + Math.floor((Math.abs(dx) - CENTER_DEADZONE) / bandWidth));
-    stepBy(dx > 0 ? 1 : -1, stepSize);
+    stepBy(dx > 0 ? 1 : -1, stepSizeForDx(dx));
   }
+
+  // Shows "+1x"/"-2x"/etc near the cursor, previewing how many slots a click
+  // there would step - same distance-from-center math as onStageClick, kept
+  // in sync via stepSizeForDx().
+  const stepHint = document.createElement("div");
+  stepHint.className = "stepHint hidden";
+  stageEl.appendChild(stepHint);
+
+  stageEl.addEventListener("mousemove", (e) => {
+    const set = getSet(currentSetId);
+    const slot = set && set.slots[currentSlotIndex];
+    if (!slot || !slot.image) { stepHint.classList.add("hidden"); return; }
+
+    const rect = getPhotoRect(frontImg);
+    const relX = (e.clientX - rect.left) / rect.width;
+    const relY = (e.clientY - rect.top) / rect.height;
+    const dx = relX - 0.5;
+    const overHotspot = slot.image.nextHotspots.some((h) => {
+      const hx = rect.left + h.x * rect.width, hy = rect.top + h.y * rect.height;
+      return Math.hypot(hx - e.clientX, hy - e.clientY) <= HOTSPOT_HIT_RADIUS_PX;
+    });
+    if (relX < 0 || relX > 1 || relY < 0 || relY > 1 || Math.abs(dx) < CENTER_DEADZONE || overHotspot) {
+      stepHint.classList.add("hidden");
+      return;
+    }
+    const n = stepSizeForDx(dx);
+    stepHint.textContent = (dx > 0 ? "+" : "\u2212") + n + "x";
+    stepHint.style.left = (e.clientX - rect.containerLeft) + "px";
+    stepHint.style.top = (e.clientY - rect.containerTop) + "px";
+    stepHint.classList.remove("hidden");
+  });
+  stageEl.addEventListener("mouseleave", () => stepHint.classList.add("hidden"));
 
   // ---------- Boot ----------
 
