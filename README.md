@@ -1,5 +1,8 @@
 # Pano Editor
 
+**Free and open-source** (MIT license) — use it, modify it, embed it on your
+own site, no strings attached. See [LICENSE](LICENSE).
+
 > [See it in action / project page →](https://apartmamatevz.si/pano-editor/)
 
 A small, dependency-free, standalone photo-navigator **editor + viewer**. A lighter
