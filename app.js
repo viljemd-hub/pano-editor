@@ -122,7 +122,9 @@
     if (!folderMode) return;
     clearTimeout(folderSaveTimer);
     folderSaveTimer = setTimeout(() => {
-      saveProjectToFolder().catch(err => setStatus("Napaka pri shranjevanju v mapo: " + err.message));
+      saveProjectToFolder()
+        .then(() => setStatus("Urejanje shranjeno \u2713"))
+        .catch(err => setStatus("Napaka pri shranjevanju v mapo: " + err.message));
     }, 400);
   }
 
