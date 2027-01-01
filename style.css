@@ -342,6 +342,21 @@ button.armed {
 
 .filmItem.active .idx { color: var(--accent); }
 
+.filmFlip {
+  width: 56px;
+  height: 56px;
+  margin-top: 0;
+  border-radius: 6px;
+  border: 1px dashed var(--border);
+  background: var(--panel2);
+  color: var(--text-dim);
+  font-size: 22px;
+  cursor: pointer;
+  opacity: 0.7;
+  transition: opacity .15s, color .15s, border-color .15s;
+}
+.filmFlip:hover { opacity: 1; color: var(--accent); border-color: var(--accent); }
+
 .filmItem.dragging { opacity: 0.3; }
 
 .filmItem.dragOver img,

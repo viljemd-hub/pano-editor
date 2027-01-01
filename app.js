@@ -446,6 +446,26 @@
     }
   }
 
+  // Flips which physical direction "clicking right" walks - for when photos
+  // were taken while turning the opposite way round than the app assumes.
+  // Only the in-memory slot->image mapping changes (slot 0's own photo stays
+  // put, so the entry view is unaffected); the actual image files on disk
+  // never move or get renamed, since meta.json just points them at a
+  // different slot index on the next save.
+  function reverseSetOrder() {
+    const set = getCurrentSet();
+    if (!set) return;
+    const n = set.slotCount;
+    const oldSlots = set.slots;
+    set.slots = oldSlots.map((slot, i) => ({
+      angle: slot.angle,
+      image: oldSlots[i === 0 ? 0 : n - i].image,
+    }));
+    if (state.currentSlotIndex !== 0) state.currentSlotIndex = n - state.currentSlotIndex;
+    setStatus(`Smer seta "${set.name}" obrnjena.`);
+    renderAll();
+  }
+
   function getCurrentSet() {
     return state.sets.find(s => s.id === state.currentSetId) || null;
   }
@@ -860,6 +880,14 @@
 
       track.appendChild(item);
     });
+
+    const flipItem = document.createElement("button");
+    flipItem.className = "filmItem filmFlip";
+    flipItem.type = "button";
+    flipItem.title = "Obrni smer seta — če klik v desno obrača narobe (fotografiral si v nasprotno smer)";
+    flipItem.textContent = "\u21c4"; // ⇄
+    flipItem.addEventListener("click", reverseSetOrder);
+    track.appendChild(flipItem);
 
     const active = track.querySelector(".filmItem.active");
     if (active) active.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
