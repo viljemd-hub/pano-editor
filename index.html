@@ -17,6 +17,7 @@
         <button id="btnPickFolder" class="small">Izberi/ustvari mapo</button>
         <button id="btnImportSetFolder" class="small">Uvozi set (mapa)</button>
         <button id="btnNewProject" class="small danger" title="Počisti urejanje in začni prazen projekt — datotek na disku ne briše, samo prekine povezavo z mapo">Nov prazen projekt</button>
+        <button id="btnHelp" class="small" title="Navodila za uporabo editorja">? Pomoč</button>
       </div>
       <div class="actionGroup">
         <span class="hint small" title="Velikost 'Naprej' markerjev na slikah — velja za cel projekt, v viewerju se na ozkih (telefonskih) zaslonih samodejno rahlo poveča">
@@ -144,6 +145,60 @@
     <span id="statusText">Pripravljeno.</span>
   </footer>
 
+</div>
+
+<div id="helpOverlay" class="hidden">
+  <div id="helpPanel">
+    <button id="btnHelpClose" class="small" title="Zapri">✕</button>
+    <h2>Navodila</h2>
+
+    <h3>1. Poveži projektno mapo</h3>
+    <p><strong>"Izberi/ustvari mapo"</strong> deluje samo v Chrome/Edge (File
+    System Access API). Vedno izberi <strong>korensko mapo projekta</strong>
+    (tam, kjer je <code>project.json</code>) — nikoli podmapo znotraj nje
+    (npr. <code>set-3</code>), sicer nastane zmešnjava. Če nisi prepričan,
+    editor te pri tem opozori.</p>
+    <p>Brez File System Access API (npr. Firefox/Safari) uporabi namesto
+    tega <strong>Export/Import JSON</strong> — deluje v vsakem brskalniku, a
+    brez samodejnega shranjevanja na disk.</p>
+
+    <h3>2. Dodajanje prostorov (setov)</h3>
+    <ul>
+      <li><strong>"+ Nov set"</strong> — prazen set, slike naložiš eno po eno.</li>
+      <li><strong>"+ Zajemi mapo slik"</strong> — izberi mapo z že posnetimi
+        slikami; samodejno ustvari nov set in jih enakomerno razporedi po
+        krogu, po vrstnem redu imen datotek.</li>
+    </ul>
+
+    <h3>3. "Naprej" markerji (prehodi med prostori)</h3>
+    <p>Na sliki, kjer je viden prehod v drug prostor (npr. vrata), klikni
+    <strong>"Dodaj 'Naprej' marker"</strong>, povleci ga na pravo mesto, nato
+    v spustnem meniju izberi cilj — drug set v istem projektu, ali (prek
+    "→ drug projekt …") poljuben ključ za povezavo z drugim projektom na
+    isti strani.</p>
+
+    <h3>4. Klik obrača v napačno smer?</h3>
+    <p>Če klik na desno stran slike pelje v levo (in obratno), si
+    fotografiral v nasprotno smer od pričakovane. Klikni ikono
+    <strong>⇄</strong> na koncu traku s sličicami — obrne vrstni red slik v
+    setu, trenutno prikazana slika ostane ista.</p>
+
+    <h3>5. Shranjevanje</h3>
+    <p>V mapnem načinu se vsaka sprememba samodejno shrani na disk — spodaj
+    se prikaže <strong>"Urejanje shranjeno ✓"</strong>. Nič ni treba ročno
+    shraniti. "Export JSON" je ločena varnostna kopija v eno datoteko, ne
+    nadomestek za shranjevanje.</p>
+    <p>Če se med urejanjem kaj zalomi (npr. pomotoma izbrana napačna mapa),
+    klikni <strong>"Nov prazen projekt"</strong> — počisti samo editorjevo
+    povezavo, datotek na disku NE zbriše. Nato znova poveži pravo mapo.</p>
+
+    <h3>6. Objava (deploy)</h3>
+    <p>Izpolni tri "Pošlji" polja (pot do <code>deploy_pano.py</code>, pot do
+    projektne mape, ciljni strežnik), klikni <strong>"Pošlji na domačo
+    stran"</strong>, nato <strong>"Kopiraj ukaz"</strong> in ga poženi v
+    terminalu. Vsak zagon ponovno stisne vse slike, zato je vsaka sprememba
+    vedno zajeta.</p>
+  </div>
 </div>
 
 <script src="app.js"></script>

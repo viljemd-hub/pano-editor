@@ -1091,6 +1091,15 @@
     setStatus("Nov prazen projekt. Naloži prvo sliko, ali poveži/ustvari mapo.");
   }
   document.getElementById("btnNewProject").addEventListener("click", newProject);
+  document.getElementById("btnHelp").addEventListener("click", () => {
+    document.getElementById("helpOverlay").classList.remove("hidden");
+  });
+  document.getElementById("btnHelpClose").addEventListener("click", () => {
+    document.getElementById("helpOverlay").classList.add("hidden");
+  });
+  document.getElementById("helpOverlay").addEventListener("click", (e) => {
+    if (e.target.id === "helpOverlay") e.target.classList.add("hidden");
+  });
   hotspotSizeInput.addEventListener("input", () => {
     const n = parseInt(hotspotSizeInput.value, 10);
     if (!n || n < 10 || n > 48) return;
